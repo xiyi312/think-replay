@@ -2,6 +2,14 @@
   "name": "think-replay",
   "version": "0.1.0",
   "description": "把 AI Agent 的思考过程变成可回放的网页 —— 本地、离线优先、可插拔多 Agent 适配",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xiyi312/think-replay.git"
+  },
+  "homepage": "https://github.com/xiyi312/think-replay#readme",
+  "bugs": {
+    "url": "https://github.com/xiyi312/think-replay/issues"
+  },
   "bin": {
     "think-replay": "bin/think-replay.js"
   },
@@ -17,16 +25,19 @@
     "bin",
     "src",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "docs",
+    "examples"
   ],
   "keywords": [
     "ai-agent",
     "agent-trace",
+    "agent-replay",
     "workbuddy",
     "claude-code",
     "codex",
-    "visualization",
-    "replay"
+    "opencode",
+    "visualization"
   ],
   "license": "MIT"
 }

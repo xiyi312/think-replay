@@ -2,6 +2,10 @@
 
 > 把一次 AI Agent 会话，摊成一份可以逐条核对的「执行记录」。
 
+[![Node.js ≥ 18](https://img.shields.io/badge/Node.js-%E2%89%A518-3c873a)](https://nodejs.org/)
+[![Dependencies 0](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 界面与信息层次参考「笔迹实验室 · 执行记录」（浅色卡片 + 蓝色主色）。读的是本机 Agent 的会话记录：**用户提问、思考、答复、命令、文件操作、工具、图片**，按发生顺序编号（A01、A02…），每一条都能展开看原文。
 
 ![执行记录页](docs/screenshots/record.png)
@@ -12,6 +16,18 @@
 - **看清全局**：左侧目录按轮次分组，另有「技术对照」「文件与校验值」；右上角是整段会话的轨迹总览图（可放大、可保存 PNG）
 - **可带走**：导出 JSON、下载「原始文件包」（zip：原始 JSONL + 记录里引用且仍存在的图片）、导出单文件离线 HTML（断网可开）
 
+## 目录
+
+- [30 秒上手](#30-秒上手)
+- [界面怎么读](#界面怎么读)
+- [数据从哪来](#数据从哪来)
+- [架构](#架构)
+- [新增一个 Agent 适配器](#新增一个-agent-适配器)
+- [开发 / 测试](#开发--测试)
+- [隐私](#隐私)
+- [和「笔迹实验室」的对应关系](#和笔迹实验室的对应关系)
+- [路线图](#路线图)
+
 ## 30 秒上手
 
 要求：Node.js ≥ 18，**零依赖**。
@@ -19,12 +35,29 @@
 > 启动器 `bin/think-replay.js` 是兼容老版本的 CommonJS：就算你终端里的 `node` 偏旧（比如 v10），它也会自动在本机找一个 ≥ 18 的 node 来跑；找不到才会报错提示。也可以用环境变量 `THINK_REPLAY_NODE` 指定要用的 node。
 
 ```bash
-git clone <repo-url> think-replay && cd think-replay
-node bin/think-replay.js serve          # 默认 http://127.0.0.1:5177，自动打开浏览器
+git clone https://github.com/xiyi312/think-replay.git
+cd think-replay
+node bin/think-replay.js serve          # 默认 http://127.0.0.1:5177（被占用则自动顺延到下一个端口），并自动打开浏览器
 # 或 npm start
 ```
 
 打开页面即可：历史会话与进行中的会话都会列出来（默认读 `~/.workbuddy/projects/**/*.jsonl` 与 `~/.workbuddy-ai/projects/**/*.jsonl`）；进行中的会话会**实时跟随**（SSE 监听文件变化，自动同步）。
+
+**没装 WorkBuddy，只想先看看界面？** 仓库自带一份合成演示数据（`examples/demo/`，不含任何真实会话）：
+
+```bash
+THINK_REPLAY_WORKBUDDY_DIR=examples/demo/workbuddy \
+THINK_REPLAY_WORKBUDDY_AI_DIR=examples/demo/workbuddy-ai \
+node bin/think-replay.js serve --port 5178
+```
+
+Windows PowerShell：
+
+```powershell
+$env:THINK_REPLAY_WORKBUDDY_DIR="examples/demo/workbuddy"
+$env:THINK_REPLAY_WORKBUDDY_AI_DIR="examples/demo/workbuddy-ai"
+node bin/think-replay.js serve --port 5178
+```
 
 **首页按 Agent 筛选**：左侧「Agent」侧栏列出本机可用的 Agent（全部 / WorkBuddy / WorkBuddy AI …，带各自会话数），点一个只看它的会话，默认「全部」；每个会话卡片与记录页标题区都带 Agent 标识。
 
@@ -41,6 +74,7 @@ node bin/think-replay.js serve          # 默认 http://127.0.0.1:5177，自动�
 | --- | --- | --- |
 | `THINK_REPLAY_WORKBUDDY_DIR` | `~/.workbuddy/projects` | WorkBuddy 会话目录 |
 | `THINK_REPLAY_WORKBUDDY_AI_DIR` | `~/.workbuddy-ai/projects` | WorkBuddy AI 会话目录（记录格式与 WorkBuddy 相同） |
+| `THINK_REPLAY_NODE` | 自动探测 | 启动器使用哪个 node（需 ≥ 18） |
 
 ## 界面怎么读
 
@@ -48,13 +82,12 @@ node bin/think-replay.js serve          # 默认 http://127.0.0.1:5177，自动�
 
 **顶栏**
 
-- 左：品牌（点回会话列表）
+- 左：品牌（点回会话列表）；品牌右侧是 `说明语言 EN / 中文`（只切换界面说明，不翻译记录正文）
 - 右：`隐藏已标记 N` 开关 · `记录范围`（全部 / 仅某一轮）· `导出 JSON` · `原始文件包`（zip：原始 JSONL + 记录里引用且存在的图片）· `A− / A+`（整页文字缩放）
-- 品牌右侧：`说明语言 EN / 中文`（只切换界面说明，不翻译记录正文）
 
 **标题区**
 
-- 面包屑：日期 / 会话回看（带实时跟随标记）
+- 面包屑：日期 / 会话回看 / Agent 徽标（带实时跟随标记）
 - 大标题：会话标题 + 蓝色「执行记录」
 - 说明段：自动生成的记录概况（轮次、各类型条数、模型、起止时间）
 - 三个直达链接：`最后答复 →`、`最早输入 →`、`技术对照 →`
@@ -146,7 +179,7 @@ src/web/  （index.html + styles.css + app.js，纯静态、无构建、无外�
 ```
 bin/
   think-replay.js  启动器（CommonJS，兼容老 node）：挑一个 ≥ 18 的 node 去跑 think-replay.mjs
-  think-replay.mjs CLI 本体：serve / list / export / adapters
+  think-replay.mjs CLI 本体：serve / list / export / adapters / test
 src/
   core/
     build.mjs      统一 Trace 模型：轮次切分、工具配对、回放轴压缩、统计   ← 唯一的数据契约
@@ -160,7 +193,9 @@ src/
   web/
     index.html · styles.css · app.js    执行记录页（本文件的界面）
 test/
-  trace.test.mjs   node:test（core + WorkBuddy adapter，合成 fixture）
+  trace.test.mjs   node:test（core + WorkBuddy / WorkBuddy AI adapter，合成 fixture）
+examples/
+  demo/            合成演示会话（WorkBuddy 2 个 + WorkBuddy AI 1 个，供无数据时试用 / 截图）
 ```
 
 **安全细节**：`/api/media` 只允许读取「这条会话的工具参数或输出里出现过的路径」，其它一律 403；服务只绑定 `127.0.0.1`。`/api/bundle` 的 zip 内只带 `session.jsonl` + 上述白名单里仍存在、≤12MB 的图片（最多 40 张）。
@@ -187,14 +222,18 @@ Step    { index, n, turnIndex, kind: 'thinking' | 'tool' | 'reply' | 'note',
 
 要点：新建 `src/adapters/<agent>.mjs`，导出符合契约的对象，在 `src/adapters/index.mjs` 末尾 `registerAdapter(...)` 一行即可 —— core、server、界面全都不用改。
 
+接入后首页「Agent」侧栏、筛选、记录页徽标、实时跟随、导出功能都会自动多出这个 Agent。
+
 ## 开发 / 测试
 
 ```bash
-npm test        # 内部是 node --test：core + WorkBuddy adapter 的单元测试（合成 fixture）
+npm test        # 内部是 node --test：core + 两个内置 adapter 的单元测试（合成 fixture）
 ```
 
-- 测试不依赖网络；`test/fixtures/` 全部是合成数据，不含真实会话。
-- 界面用真实 WorkBuddy / WorkBuddy AI 会话做过端到端验证（Playwright + 本机 Edge headless，76 项检查）：首页 Agent 侧栏（全部 / WorkBuddy / WorkBuddy AI 过滤与计数）、记录页、展开/收起、分类（含协作）、搜索、只看某轮、标记与隐藏已标记、技术对照、文件视图、轨迹/图片放大预览、看图条目 /api/media 200、命令退出码、中英切换、A±、导出 JSON / Markdown、原始文件包 zip 完整性、锚点定位、2836 步 / 173 轮的超大会话（默认只渲染前 400 条 + 「显示更多」）、离线单文件在新窗口可展开、WorkBuddy AI 会话（710 步）可正常打开。
+- 测试不依赖网络；`test/fixtures/` 与 `examples/demo/` 全部是合成数据，不含真实会话。
+- 仅使用 Node 内置模块（`node:http` / `node:fs` / `node:path` / `node:url` / `node:test`），没有 `node_modules` 需要安装。
+- 界面用真实 WorkBuddy / WorkBuddy AI 会话做过端到端验证（Playwright + 本机 Edge headless，76 项检查）：首页 Agent 侧栏（全部 / WorkBuddy / WorkBuddy AI 过滤与计数）、记录页、展开/收起、分类（含协作）、搜索、只看某轮、标记与隐藏已标记、技术对照、文件视图、轨迹/图片放大预览、看图条目 `/api/media` 200、命令退出码、中英切换、A±、导出 JSON / Markdown、原始文件包 zip 完整性、锚点定位、2836 步 / 173 轮的超大会话（默认只渲染前 400 条 + 「显示更多」）、离线单文件在新窗口可展开、WorkBuddy AI 会话（710 步）可正常打开。
+- 文档里的截图由 `examples/demo/` 的合成数据生成（`Demo-Model-1`），可复现。
 
 ![大记录](docs/screenshots/big.png)
 
@@ -202,8 +241,9 @@ npm test        # 内部是 node --test：core + WorkBuddy adapter 的单元测�
 
 - 只读本机会话文件；HTTP 服务只绑定 `127.0.0.1`
 - 页面不引入任何外部资源（无 CDN、无统计、无外链字体）
-- 「原始文件」下载的是会话原始 JSONL；「导出 JSON」「离线 HTML」「轨迹 PNG」都是本地生成的文件
+- 「原始文件包」是本地打包的 zip（原始 JSONL + 记录引用的图片）；「导出 JSON」「离线 HTML」「轨迹 PNG」都是本地生成的文件
 - 轨迹缩略图是根据记录生成的折线图，不是录屏、也不是视频
+- 仓库里的示例数据与截图均为合成内容，不含任何真实用户会话
 
 ## 和「笔迹实验室」的对应关系
 

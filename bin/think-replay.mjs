@@ -25,7 +25,9 @@ think-replay v${VERSION} —— 把 AI Agent 的思考过程变成可回放的�
   think-replay --help | --version
 
 环境变量
-  THINK_REPLAY_WORKBUDDY_DIR   覆盖 WorkBuddy 会话目录（默认 ~/.workbuddy/projects）
+  THINK_REPLAY_WORKBUDDY_DIR      覆盖 WorkBuddy 会话目录（默认 ~/.workbuddy/projects）
+  THINK_REPLAY_WORKBUDDY_AI_DIR   覆盖 WorkBuddy AI 会话目录（默认 ~/.workbuddy-ai/projects）
+  THINK_REPLAY_NODE               指定启动器要用的 node（需 >= 18）
 `;
 
 function getFlags(args) {
