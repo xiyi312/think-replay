@@ -24,7 +24,7 @@
       scopeAll: '全部记录',
       scopeGroup: '仅第 {n} 轮',
       exportJson: '导出 JSON',
-      rawFile: '原始文件',
+      rawFile: '原始文件包',
       help: '使用说明',
       fontDown: '缩小文字',
       fontUp: '放大文字',
@@ -66,6 +66,7 @@
       catFile: '文件',
       catTool: '工具',
       catMedia: '图片与视频',
+      catCollab: '协作',
       catFailed: '出错',
       tagUser: '用户',
       tagReply: '答复',
@@ -74,10 +75,14 @@
       tagFile: '文件',
       tagTool: '工具',
       tagMedia: '图片',
+      tagImage: '看图',
+      tagVideo: '视频',
+      tagCollab: '协作',
       tagNote: '备注',
       statusOk: '成功',
       statusFail: '失败',
       statusRunning: '运行中',
+      exitCode: '退出码',
       cmdCap: '原命令 · shell 记录',
       argsCap: '工具参数',
       outputCap: '执行输出',
@@ -92,13 +97,14 @@
       promptInjected: '系统注入 {n} 字 · 已折叠',
       turnN: '第 {n} 轮',
       groupDesc: '用户提问：「{q}」 · 本轮 {steps} 条记录 · 用时 {dur}',
-      heroDesc: '共 {turns} 轮、{steps} 条记录：思考 {thinking}、对话 {dialog}、命令 {cmd}、文件 {file}、工具 {tool}、图片与视频 {media}；模型 {model}；{start} 至 {end}。原始记录、思考与工具输出均按原文呈现，可逐条核对。',
+      heroDesc: '共 {turns} 轮、{steps} 条记录：思考 {thinking}、对话 {dialog}、命令 {cmd}、文件 {file}、工具 {tool}、协作 {collab}、图片与视频 {media}；模型 {model}；{start} 至 {end}。原始记录、思考与工具输出均按原文呈现，可逐条核对。',
       ovHeader: '思考回放 · 轨迹图',
       ovEmpty: '这次会话还没有步骤',
       ovFooter: '本机生成',
       listEmpty: '没有匹配的记录。试试换关键词，或切回「全部」分类。',
       markOn: '取消标记（开启「隐藏已标记」后会被隐藏）',
       markOff: '标记此条（开启「隐藏已标记」后会隐藏）',
+      videoNa: '视频文件（本轮暂不支持内嵌预览）：',
       mediaOffline: '离线文件中不包含媒体文件',
       mediaOpen: '点开放大预览',
       lbHint: '滚轮缩放 · 拖拽移动 · 双击 1:1 / 适应 · Esc 关闭',
@@ -111,6 +117,7 @@
       statFiles: '文件',
       statTools: '工具',
       statMedia: '图片与视频',
+      statCollab: '协作',
       statFailed: '出错',
       statTurns: '轮次',
       statSpan: '真实跨度',
@@ -149,7 +156,7 @@
       scopeAll: 'All entries',
       scopeGroup: 'Turn {n} only',
       exportJson: 'Export JSON',
-      rawFile: 'Raw file',
+      rawFile: 'Raw bundle',
       help: 'Help',
       fontDown: 'Smaller text',
       fontUp: 'Larger text',
@@ -191,6 +198,7 @@
       catFile: 'Files',
       catTool: 'Tools',
       catMedia: 'Images',
+      catCollab: 'Collab',
       catFailed: 'Failed',
       tagUser: 'User',
       tagReply: 'Reply',
@@ -199,10 +207,14 @@
       tagFile: 'File',
       tagTool: 'Tool',
       tagMedia: 'Image',
+      tagImage: 'Image',
+      tagVideo: 'Video',
+      tagCollab: 'Collab',
       tagNote: 'Note',
       statusOk: 'OK',
       statusFail: 'Failed',
       statusRunning: 'Running',
+      exitCode: 'Exit code',
       cmdCap: 'Original command · shell log',
       argsCap: 'Tool arguments',
       outputCap: 'Output',
@@ -217,13 +229,14 @@
       promptInjected: 'system context {n} chars · folded',
       turnN: 'Turn {n}',
       groupDesc: 'User prompt: “{q}” · {steps} entries in this turn · {dur}',
-      heroDesc: '{turns} turns, {steps} entries: {thinking} thinking, {dialog} dialogue, {cmd} commands, {file} files, {tool} tools, {media} media; model {model}; {start} – {end}. Original text, thinking and tool output are shown as recorded and can be checked one by one.',
+      heroDesc: '{turns} turns, {steps} entries: {thinking} thinking, {dialog} dialogue, {cmd} commands, {file} files, {tool} tools, {collab} collab, {media} media; model {model}; {start} – {end}. Original text, thinking and tool output are shown as recorded and can be checked one by one.',
       ovHeader: 'think-replay · trace map',
       ovEmpty: 'No steps in this session yet',
       ovFooter: 'generated locally',
       listEmpty: 'No matching entries. Try another keyword or switch back to All.',
       markOn: 'Unflag (hidden when “Hide flagged” is on)',
       markOff: 'Flag this entry (hidden when “Hide flagged” is on)',
+      videoNa: 'Video file (inline preview not supported in this run):',
       mediaOffline: 'Media files are not embedded in offline export',
       mediaOpen: 'Click to zoom',
       lbHint: 'Wheel to zoom · drag to pan · double-click 1:1 / fit · Esc to close',
@@ -236,6 +249,7 @@
       statFiles: 'Files',
       statTools: 'Tools',
       statMedia: 'Images',
+      statCollab: 'Collab',
       statFailed: 'Failed',
       statTurns: 'Turns',
       statSpan: 'Wall span',
@@ -282,7 +296,7 @@
   const fmtNum = (n) => (Number(n) || 0).toLocaleString('en-US');
   const fmtDur = (ms) => {
     ms = Math.max(0, Number(ms) || 0);
-    if (ms < 1000) return Math.round(ms) + 'ms';
+    if (ms < 1000) return Math.round(ms) + ' ms';
     const s = ms / 1000;
     if (s < 60) return s.toFixed(1) + 's';
     const m = Math.floor(s / 60);
@@ -399,8 +413,38 @@
     write_file: 'w', str_replace_editor: 'e', apply_patch: 'e',
   };
   const COMMAND_RE = /^(bash|shell|sh|zsh|terminal|exec|exec_command|run_command|shell_command|command)$/i;
+  const COLLAB_RE = /^(agent|task|taskcreate|taskupdate|taskget|tasklist|taskoutput|taskstop|sendmessage|teamcreate)$/i;
   const MEDIA_RE = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
+  const VIDEO_RE = /\.(mp4|webm|mov|mkv|avi)$/i;
+  const OUT_IMG_RE = /[A-Za-z]:\\[^\s"'<>|*?\r\n]+?\.(?:png|jpe?g|webp|gif|bmp)|(?<![:\w/])\/(?:[^\s"'<>|*?\r\n/]+\/)*[^\s"'<>|*?\r\n/]+?\.(?:png|jpe?g|webp|gif|bmp)/gi;
   const PATH_KEYS = ['file_path', 'filePath', 'path', 'file', 'target_file', 'notebook_path', 'image', 'image_path', 'imagePath'];
+
+  /** 从命令输出里读退出码（WorkBuddy 的 Bash 结果带 `Exit Code: N`） */
+  function exitCodeOf(tool) {
+    const r = (tool && tool.resultText) || '';
+    const m = /Exit Code: *(-?[0-9]+)/i.exec(r);
+    return m ? Number(m[1]) : null;
+  }
+
+  /** 工具输出 / 参数里提到且看起来是本地图片的路径（最多 6 个，点开会经 /api/media 鉴权） */
+  function outImagesOf(e) {
+    if (!e.tool) return [];
+    const src = ((e.tool.resultText || '') + '\n' + (e.tool.argsText || ''));
+    const seen = new Set();
+    const out = [];
+    OUT_IMG_RE.lastIndex = 0;
+    let m;
+    while ((m = OUT_IMG_RE.exec(src))) {
+      const p = m[0];
+      const k = p.toLowerCase();
+      if (p === e.media || seen.has(k)) continue;
+      seen.add(k);
+      if (/^[a-z][a-z0-9+.-]*:\/\//i.test(p)) continue;
+      out.push(p);
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
 
   function pathFromArgs(args) {
     if (!args || typeof args !== 'object') return '';
@@ -416,12 +460,14 @@
     const nm = String(tool.name || 'tool').toLowerCase();
     const args = tool.args && typeof tool.args === 'object' ? tool.args : {};
     const path = pathFromArgs(args);
-    if ((path && MEDIA_RE.test(path)) || /viewimage|view_image|read_image/.test(nm)) {
-      return { kind: 'media', cat: 'media', media: path };
+    if ((path && (MEDIA_RE.test(path) || VIDEO_RE.test(path))) || /viewimage|view_image|read_image|viewvideo|view_video/.test(nm)) {
+      const video = (path && VIDEO_RE.test(path)) || /viewvideo|view_video/.test(nm);
+      return { kind: 'media', cat: 'media', media: path, video: !!video };
     }
     if (COMMAND_RE.test(nm) || (typeof args.command === 'string' && args.command)) {
       return { kind: 'command', cat: 'command' };
     }
+    if (COLLAB_RE.test(nm)) return { kind: 'collab', cat: 'collab' };
     if (FILE_TOOLS[nm] || path) return { kind: 'file', cat: 'file', path };
     return { kind: 'tool', cat: 'tool' };
   }
@@ -432,11 +478,13 @@
       read: '读取', write: '写入', edit: '编辑', multiedit: '编辑', glob: '查找文件', grep: '搜索内容', ls: '列出目录',
       bash: '运行命令', viewimage: '查看图片', view_image: '查看图片', read_image: '查看图片',
       webfetch: '抓取网页', websearch: '搜索网页', taskcreate: '创建任务', taskupdate: '更新任务', toolsearch: '查找工具',
+      agent: '委派子任务', taskget: '查看任务', tasklist: '列出任务', taskoutput: '查看任务输出', taskstop: '停止任务', sendmessage: '发送消息', teamcreate: '组建协作',
     };
     const en = {
       read: 'Read', write: 'Write', edit: 'Edit', multiedit: 'Edit', glob: 'Glob', grep: 'Grep', ls: 'List',
       bash: 'Run', viewimage: 'View image', view_image: 'View image', read_image: 'View image',
       webfetch: 'Fetch', websearch: 'Search web', taskcreate: 'Create task', taskupdate: 'Update task', toolsearch: 'Find tools',
+      agent: 'Delegate', taskget: 'Get task', tasklist: 'List tasks', taskoutput: 'Task output', taskstop: 'Stop task', sendmessage: 'Message', teamcreate: 'Team',
     };
     const m = lang === 'en' ? en : zh;
     return (m[n] || name || 'tool') + (lang === 'en' ? ' ' : '');
@@ -470,16 +518,18 @@
       }
       for (const s of turn.steps || []) {
         const c = classifyStep(s);
+        const ec = s.tool ? exitCodeOf(s.tool) : null;
         raw.push({
           kind: c.kind,
           cat: c.cat,
           media: c.media || '',
+          video: !!c.video,
           path: c.path || '',
           step: s,
           tool: s.tool || null,
           at: s.at,
           durationMs: s.durationMs || 0,
-          failed: !!(s.tool && s.tool.ok === false),
+          failed: !!(s.tool && (s.tool.ok === false || (ec !== null && ec !== 0))),
         });
       }
       raw.forEach((it, i) => {
@@ -509,7 +559,7 @@
   }
 
   function countsOf(entries) {
-    const c = { all: entries.length, dialog: 0, thinking: 0, command: 0, file: 0, tool: 0, media: 0, failed: 0 };
+    const c = { all: entries.length, dialog: 0, thinking: 0, command: 0, file: 0, tool: 0, collab: 0, media: 0, failed: 0 };
     for (const e of entries) {
       if (c[e.cat] != null) c[e.cat]++;
       if (e.failed) c.failed++;
@@ -555,7 +605,11 @@
       if (lang === 'en') return ({ r: 'Reads', w: 'Writes', e: 'Edits' }[op] || 'Accesses') + ' ' + (p || 'a file') + (e.failed ? ' (failed).' : '.');
       return ({ r: '读取', w: '写入', e: '编辑' }[op] || '访问') + (p ? '文件 ' + p : '文件') + (e.failed ? '（失败）。' : '。');
     }
-    if (e.kind === 'media') return lang === 'en' ? 'Opens / previews media: ' + (e.media || '—') + '.' : '查看 / 预览图片：' + (e.media || '—') + '。';
+    if (e.kind === 'media') return lang === 'en' ? 'Opens / previews media: ' + (e.media || '—') + '.' : (e.video ? '查看 / 预览视频：' : '查看 / 预览图片：') + (e.media || '—') + '。';
+    if (e.kind === 'collab') {
+      const b = briefArgs(e.tool);
+      return lang === 'en' ? 'Delegates / coordinates work with another agent' + (b ? ' — ' + b : '') + '.' : '与另一个 Agent 协作 / 委派子任务' + (b ? '：' + b : '') + '。';
+    }
     return lang === 'en' ? 'Calls tool “' + name + '”.' : '调用工具「' + name + '」。';
   }
 
@@ -827,6 +881,7 @@
     tech: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 6h8M14 6h3M3 10h3M8 10h9M3 14h11"/><circle cx="12.5" cy="6" r="1.6" fill="currentColor" stroke="none"/><circle cx="6.5" cy="10" r="1.6" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14" r="1.6" fill="currentColor" stroke="none"/></svg>',
     folder: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.6 6.2c0-1 .8-1.8 1.8-1.8h3l1.6 1.8h5.6c1 0 1.8.8 1.8 1.8v5.6c0 1-.8 1.8-1.8 1.8H4.4c-1 0-1.8-.8-1.8-1.8V6.2z"/></svg>',
     info: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.6"/><circle cx="8" cy="5.1" r=".7" fill="currentColor" stroke="none"/></svg>',
+    dl: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2v7.6M5 7.1l3 3 3-3M2.8 11.2v1.6c0 .6.4 1 1 1h8.4c.6 0 1-.4 1-1v-1.6"/></svg>',
   };
 
   // ============================================================
@@ -847,14 +902,15 @@
         '<i class="sw-track"></i>' +
         '<span class="sw-text">' + t('hideMarked') + ' <b>' + state.marked.size + '</b></span>' +
         '</label>' +
+        '<span class="scope-box">' + SVG.tech +
         '<select id="scope-select" class="scope-select" title="' + esc(t('scope')) + '">' +
         '<option value="all"' + (state.scope === 'all' ? ' selected' : '') + '>' + t('scopeAll') + '</option>' +
         groups
           .map((g) => '<option value="' + g.index + '"' + (state.scope === g.index ? ' selected' : '') + '>' + esc(t('scopeGroup', { n: g.index })) + '</option>')
           .join('') +
-        '</select>' +
-        '<button class="btn" id="btn-export-json">' + t('exportJson') + '</button>' +
-        (OFFLINE ? '' : '<button class="btn primary" id="btn-raw">' + t('rawFile') + '</button>');
+        '</select></span>' +
+        '<button class="btn" id="btn-export-json">' + SVG.dl + t('exportJson') + '</button>' +
+        (OFFLINE ? '' : '<button class="btn primary" id="btn-raw">' + SVG.dl + t('rawFile') + '</button>');
     } else {
       right += '<button class="btn ghost" id="btn-help">' + t('help') + '</button>';
     }
@@ -864,13 +920,16 @@
 
     return (
       '<header class="topbar"><div class="tb-inner">' +
+      '<div class="tb-left">' +
       '<button class="brand" id="brand" title="' + esc(t('homeH1')) + '">' +
       '<span class="brand-mark">' + SVG.logo + '</span>' +
       '<span class="brand-name">思考回放</span>' +
       '<span class="brand-en">think-replay</span>' +
       '</button>' +
-      '<div class="tb-right">' +
+      '<span class="tb-divider"></span>' +
       '<div class="lang-switch"><span class="lang-label">' + t('lang') + '</span>' + langBtns + '</div>' +
+      '</div>' +
+      '<div class="tb-right">' +
       right +
       '</div>' +
       '</div></header>'
@@ -963,6 +1022,7 @@
       file: countFiles(),
       tool: countTool(),
       media: countMedia(),
+      collab: countCollab(),
       model: s.model || '—',
       start: fmtTime(s.startedAt),
       end: fmtTime(s.endedAt),
@@ -993,13 +1053,14 @@
 
   let _catCache = null;
   function modelCounts() {
-    if (!state.model) return { all: 0, dialog: 0, thinking: 0, command: 0, file: 0, tool: 0, media: 0, failed: 0 };
+    if (!state.model) return { all: 0, dialog: 0, thinking: 0, command: 0, file: 0, tool: 0, collab: 0, media: 0, failed: 0 };
     return (_catCache && _catCache.entries === state.model.entries.length) ? _catCache.c : (_catCache = { entries: state.model.entries.length, c: countsOf(state.model.entries) }).c;
   }
   const countCmd = () => modelCounts().command;
   const countFiles = () => modelCounts().file;
   const countTool = () => modelCounts().tool;
   const countMedia = () => modelCounts().media;
+  const countCollab = () => modelCounts().collab;
 
   function noticeHtml() {
     return (
@@ -1036,10 +1097,10 @@
   }
 
   function chipsHtmlInner(v) {
-    const cats = ['all', 'dialog', 'thinking', 'command', 'file', 'tool', 'media', 'failed'];
+    const cats = ['all', 'dialog', 'thinking', 'command', 'file', 'tool', 'collab', 'media', 'failed'];
     let html = '<div class="chips">';
     for (const c of cats) {
-      if (c === 'failed' && v.counts.failed === 0) continue;
+      if ((c === 'failed' || c === 'collab') && v.counts[c] === 0) continue;
       const label = t('cat' + cap(c));
       html += '<button class="chip' + (state.cat === c ? ' active' : '') + '" data-cat="' + c + '">' + label + ' <b>' + v.counts[c] + '</b></button>';
     }
@@ -1119,10 +1180,12 @@
   }
 
   function tagClassOf(e) {
+    if (e.kind === 'media') return e.video ? 'video' : 'media';
     return e.kind;
   }
   function tagLabelOf(e) {
-    const map = { user: 'tagUser', reply: 'tagReply', thinking: 'tagThinking', command: 'tagCommand', file: 'tagFile', tool: 'tagTool', media: 'tagMedia', note: 'tagNote' };
+    if (e.kind === 'media') return t(e.video ? 'tagVideo' : 'tagImage');
+    const map = { user: 'tagUser', reply: 'tagReply', thinking: 'tagThinking', command: 'tagCommand', file: 'tagFile', tool: 'tagTool', collab: 'tagCollab', note: 'tagNote' };
     return t(map[e.kind] || 'tagTool');
   }
 
@@ -1149,8 +1212,20 @@
     return '<details class="expl"><summary>' + t('expandExplain') + '</summary><p>' + esc(explainFor(e)) + '</p></details>';
   }
 
+  function mediaUrlPath(p) {
+    return '/api/media/' + encodeURIComponent(state.trace.session.id) + '?path=' + encodeURIComponent(p);
+  }
   function mediaUrl(e) {
-    return '/api/media/' + encodeURIComponent(state.trace.session.id) + '?path=' + encodeURIComponent(e.media);
+    return mediaUrlPath(e.media);
+  }
+  function outImgsHtml(paths) {
+    let h = '<div class="out-imgs">';
+    for (const p of paths) {
+      const u = mediaUrlPath(p);
+      h += '<span class="oi"><button class="media-thumb out-thumb" data-img="' + esc(u) + '" data-img-title="' + esc(p) + '" title="' + esc(t('mediaOpen')) + '">' +
+        '<img src="' + esc(u) + '" alt="" loading="lazy"></button></span>';
+    }
+    return h + '</div>';
   }
 
   function footHtml(e) {
@@ -1183,10 +1258,16 @@
       parts.push('<div class="md body-text">' + mdLite((e.step && e.step.text) || '') + '</div>');
     } else {
       const tool = e.tool || {};
-      const st = tool.status === 'running' ? 'running' : tool.ok === false ? 'fail' : 'ok';
+      const ec = exitCodeOf(tool);
+      let st = tool.status === 'running' ? 'running' : tool.ok === false ? 'fail' : 'ok';
+      let stLabel = t('status' + cap(st));
+      if (e.kind === 'command' && ec !== null) {
+        st = ec === 0 ? 'ok' : 'fail';
+        stLabel = t('exitCode') + ' ' + ec;
+      }
       const cwd = (state.trace && state.trace.session.cwd) || '';
       parts.push(
-        '<div class="meta-line"><span class="st ' + st + '">' + t('status' + cap(st)) + '</span>' +
+        '<div class="meta-line"><span class="st ' + st + '">' + stLabel + '</span>' +
           '<span class="dot-sep">·</span>' + esc(fmtDur(e.durationMs)) +
           (cwd ? '<span class="dot-sep">·</span><span class="cwd">' + esc(cwd) + '</span>' : '') +
           '</div>'
@@ -1200,7 +1281,8 @@
       }
       parts.push(explainHtml(e));
       if (e.kind === 'media' && e.media) {
-        if (OFFLINE) parts.push('<div class="media-na">' + t('mediaOffline') + ' · ' + esc(e.media) + '</div>');
+        if (e.video) parts.push('<div class="media-na">' + t('videoNa') + ' ' + esc(e.media) + '</div>');
+        else if (OFFLINE) parts.push('<div class="media-na">' + t('mediaOffline') + ' · ' + esc(e.media) + '</div>');
         else {
           const u = mediaUrl(e);
           parts.push(
@@ -1214,6 +1296,8 @@
           '<div class="out-head"><span>' + t('outputCap') + '</span><span class="out-stat">' + fmtNum(tool.resultChars || tool.resultText.length) + ' ' + t('unitChars') + '</span></div>' +
           '<div class="md out-md">' + mdLite(tool.resultText) + '</div>'
         );
+        const imgs = outImagesOf(e);
+        if (imgs.length) parts.push(outImgsHtml(imgs));
       } else if (st !== 'running') {
         parts.push('<div class="out-head"><span>' + t('outputCap') + '</span></div><div class="out-empty">' + t('noOutput') + '</div>');
       }
@@ -1248,6 +1332,7 @@
       [t('statCommands'), c.command],
       [t('statFiles'), c.file],
       [t('statTools'), c.tool],
+      [t('statCollab'), c.collab],
       [t('statMedia'), c.media],
       [t('statFailed'), c.failed],
       [t('statTurns'), c.turns != null ? s.counts.turns : m.groups.length],
@@ -1278,7 +1363,7 @@
 
     // 类型分布
     const totalChars = m.entries.reduce((a, e) => a + (e.step && e.step.chars ? e.step.chars : 0) + (e.tool ? (e.tool.argsChars || 0) + (e.tool.resultChars || 0) : 0), 0);
-    const rowsByKind = ['user', 'reply', 'thinking', 'command', 'file', 'tool', 'media', 'note']
+    const rowsByKind = ['user', 'reply', 'thinking', 'command', 'file', 'tool', 'collab', 'media', 'note']
       .map((kind) => {
         const es = m.entries.filter((e) => e.kind === kind);
         const chars = es.reduce((a, e) => a + (e.step && e.step.chars ? e.step.chars : 0) + (e.tool ? (e.tool.argsChars || 0) + (e.tool.resultChars || 0) : 0), 0);
@@ -1499,7 +1584,7 @@
   }
   function fileStem() {
     const id = (state.trace && state.trace.session.id) || 'trace';
-    return 'think-replay-' + String(id).replace(/[^a-zA-Z0-9_-]+/g, '-').slice(-24);
+    return 'think-replay-' + String(id).split(':').pop().replace(/[^a-zA-Z0-9_-]+/g, '-').slice(-12);
   }
 
   function buildMarkdown() {
@@ -1537,7 +1622,7 @@
   }
   function rawDownload() {
     if (OFFLINE || !state.trace) return;
-    location.href = '/api/raw/' + encodeURIComponent(state.trace.session.id);
+    location.href = '/api/bundle/' + encodeURIComponent(state.trace.session.id);
   }
 
   function bumpFont(delta) {
@@ -2029,6 +2114,8 @@
       (ev) => {
         const el = ev.target;
         if (el && el.tagName === 'IMG' && el.closest('.media-thumb')) {
+          const oi = el.closest('.oi');
+          if (oi) oi.classList.add('broken');
           const row = el.closest('.media-row');
           if (row) row.classList.add('broken');
         }

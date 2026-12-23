@@ -40,22 +40,117 @@ function normFsPath(p) {
   return s;
 }
 
-/** 收集本条 trace 的工具参数里出现过的路径（用于 /api/media 的读取白名单） */
-function mediaWhitelist(trace) {
-  const out = new Set();
-  for (const turn of trace.turns || []) {
+// 记录文本里提到的本地图片路径（工具参数、输出里都可能带）
+const IMG_PATHS_RE = /[A-Za-z]:\\[^\s"'<>|*?\r\n]+?\.(?:png|jpe?g|webp|gif|bmp)|(?<![:\w/])\/(?:[^\s"'<>|*?\r\n/]+\/)*[^\s"'<>|*?\r\n/]+?\.(?:png|jpe?g|webp|gif|bmp)/gi;
+
+function extractImgPaths(text) {
+  const out = [];
+  if (!text) return out;
+  IMG_PATHS_RE.lastIndex = 0;
+  let m;
+  while ((m = IMG_PATHS_RE.exec(String(text)))) out.push(m[0]);
+  return out;
+}
+
+/** 本条 trace 的工具参数 / 输出里出现过的路径（按出现顺序，去重）—— /api/media 的读取白名单 + 原始文件包的附件来源 */
+function collectMediaCandidates(trace) {
+  const out = [];
+  const seen = new Set();
+  const add = (raw) => {
+    if (typeof raw !== 'string' || !raw) return;
+    const n = normFsPath(raw);
+    if (!n || seen.has(n)) return;
+    seen.add(n);
+    out.push({ raw, norm: n });
+  };
+  for (const turn of (trace && trace.turns) || []) {
     for (const step of turn.steps || []) {
-      const args = step.tool && step.tool.args;
-      if (!args || typeof args !== 'object') continue;
-      for (const k of MEDIA_PATH_KEYS) {
-        if (typeof args[k] === 'string' && args[k]) out.add(normFsPath(args[k]));
+      if (!step.tool) continue;
+      const args = step.tool.args;
+      if (args && typeof args === 'object') {
+        for (const k of MEDIA_PATH_KEYS) add(args[k]);
+        if (Array.isArray(args.paths)) for (const p of args.paths) add(p);
       }
-      if (Array.isArray(args.paths)) {
-        for (const p of args.paths) if (typeof p === 'string' && p) out.add(normFsPath(p));
-      }
+      for (const p of extractImgPaths(step.tool.resultText || '')) add(p);
     }
   }
   return out;
+}
+
+function mediaWhitelist(trace) {
+  return new Set(collectMediaCandidates(trace).map((x) => x.norm));
+}
+
+// ---------- 最小 zip（store，无压缩）：原始文件包 ----------
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+/** @param {{name: string, data: Buffer}[]} entries */
+function zipStore(entries) {
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const ent of entries) {
+    const name = Buffer.from(String(ent.name).replace(/\\/g, '/'), 'utf8');
+    const data = ent.data;
+    const crc = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6); // UTF-8 文件名
+    local.writeUInt16LE(0, 8); // store
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0x21, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    local.writeUInt16LE(0, 28);
+    chunks.push(local, name, data);
+
+    const cen = Buffer.alloc(46);
+    cen.writeUInt32LE(0x02014b50, 0);
+    cen.writeUInt16LE(20, 4);
+    cen.writeUInt16LE(20, 6);
+    cen.writeUInt16LE(0x0800, 8);
+    cen.writeUInt16LE(0, 10);
+    cen.writeUInt16LE(0, 12);
+    cen.writeUInt16LE(0x21, 14);
+    cen.writeUInt32LE(crc, 16);
+    cen.writeUInt32LE(data.length, 20);
+    cen.writeUInt32LE(data.length, 24);
+    cen.writeUInt16LE(name.length, 28);
+    cen.writeUInt16LE(0, 30);
+    cen.writeUInt16LE(0, 32);
+    cen.writeUInt16LE(0, 34);
+    cen.writeUInt16LE(0, 36);
+    cen.writeUInt32LE(0, 38);
+    cen.writeUInt32LE(offset, 42);
+    central.push(cen, name);
+    offset += local.length + name.length + data.length;
+  }
+  const centralBuf = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralBuf.length, 12);
+  end.writeUInt32LE(offset, 16);
+  end.writeUInt16LE(0, 20);
+  return Buffer.concat([chunks.length ? Buffer.concat(chunks) : Buffer.alloc(0), centralBuf, end].filter(Boolean));
 }
 
 function sendJson(res, status, data) {
@@ -249,6 +344,49 @@ export function createServer() {
       return handleWatch(req, res, id);
     }
 
+    if (pathname.startsWith('/api/bundle/')) {
+      // 原始文件包：原始 JSONL + 记录里出现过且仍存在的图片（zip / store）
+      const id = decodeURIComponent(pathname.slice('/api/bundle/'.length));
+      const found = findSession(id);
+      if (!found) return sendJson(res, 404, { error: 'session_not_found' });
+      const file = sessionFile(found.adapter, found.meta);
+      const trace = getTrace(id);
+      const entries = [];
+      try {
+        entries.push({ name: 'session.jsonl', data: fs.readFileSync(file) });
+      } catch {
+        return sendJson(res, 404, { error: 'source_unavailable' });
+      }
+      let totalBytes = entries[0].data.length;
+      let n = 0;
+      for (const cand of collectMediaCandidates(trace || { turns: [] })) {
+        if (n >= 40 || totalBytes > 60 * 1024 * 1024) break;
+        const raw = cand.raw;
+        const ext = path.extname(raw).toLowerCase();
+        if (!MEDIA_MIME.has(ext)) continue;
+        try {
+          const st = fs.statSync(raw);
+          if (!st.isFile() || st.size > 12 * 1024 * 1024) continue;
+          const data = fs.readFileSync(raw);
+          n++;
+          const base = path.basename(raw).replace(/[^\w.\-]+/g, '_').slice(-56) || 'file' + ext;
+          entries.push({ name: 'media/' + String(n).padStart(2, '0') + '-' + base, data });
+          totalBytes += data.length;
+        } catch {
+          // 文件已不在：跳过
+        }
+      }
+      const zip = zipStore(entries);
+      const short = String(id).split(':').pop().replace(/[^a-zA-Z0-9_-]+/g, '-').slice(-12);
+      res.writeHead(200, {
+        'Content-Type': 'application/zip',
+        'Content-Disposition': `attachment; filename="think-replay-${short}.zip"`,
+        'Content-Length': zip.length,
+        'Cache-Control': 'no-store',
+      });
+      return res.end(zip);
+    }
+
     if (pathname.startsWith('/api/raw/')) {
       // 下载会话原始记录（原始 JSONL）
       const id = decodeURIComponent(pathname.slice('/api/raw/'.length));
@@ -312,7 +450,7 @@ export function createServer() {
       } catch (err) {
         return sendJson(res, 500, { error: String(err.message || err) });
       }
-      const short = String(trace.session.id || 'trace').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(-28);
+      const short = String(trace.session.id || 'trace').split(':').pop().replace(/[^a-zA-Z0-9_-]+/g, '-').slice(-12);
       const filename = `think-replay-${short}.html`;
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
