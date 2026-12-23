@@ -1,0 +1,33 @@
+{
+  "name": "think-replay",
+  "version": "0.1.0",
+  "description": "把 AI Agent 的思考过程变成可回放的网页 —— 本地、离线优先、可插拔多 Agent 适配",
+  "type": "module",
+  "bin": {
+    "think-replay": "bin/think-replay.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node bin/think-replay.js serve",
+    "test": "node --test",
+    "list": "node bin/think-replay.js list"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "ai-agent",
+    "agent-trace",
+    "workbuddy",
+    "claude-code",
+    "codex",
+    "visualization",
+    "replay"
+  ],
+  "license": "MIT"
+}
