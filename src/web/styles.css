@@ -68,8 +68,6 @@ button { cursor: pointer; }
 .lang-btn { border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 2px 8px; font-size: 12px; color: #5e6b80; line-height: 1.6; }
 .lang-btn:hover { background: #f1f4f9; color: var(--ink); }
 .lang-btn.active { background: var(--blue-soft); border-color: var(--blue-line); color: var(--blue); font-weight: 600; }
-.tr-switch { margin-left: 2px; }
-.tr-switch .lang-btn.active { background: #eef2ff; border-color: #cfd8ff; color: #4338ca; }
 
 .switch { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
 .switch input { position: absolute; opacity: 0; pointer-events: none; }
@@ -253,10 +251,13 @@ button { cursor: pointer; }
 .think-text.tr-text { color: #1e3557; background: #f6faff; border-left-color: #93c5fd; }
 .tr-box { margin: 2px 0 6px; }
 .tr-bar { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; margin: 0 0 6px; min-height: 22px; }
-.tr-tab { border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 1px 8px; font-size: 11.5px; color: #6b7890; line-height: 1.65; }
-.tr-tab:hover { background: #f1f4f9; color: var(--ink); }
-.tr-tab.active { background: #eef2ff; border-color: #cfd8ff; color: #4338ca; font-weight: 600; }
-.tr-meta { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: 4px; font-size: 11px; color: var(--ink-3); }
+.tr-seg { display: inline-flex; align-items: center; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 2px; }
+.tr-tab { border: 1px solid transparent; background: transparent; border-radius: 5px; padding: 1px 9px; font-size: 11.5px; color: #6b7890; line-height: 1.6; font-weight: 600; }
+.tr-tab:hover { background: #f3f6fb; color: var(--ink); }
+.tr-tab.active { background: #eef2ff; border-color: #cfd8ff; color: #4338ca; }
+.tr-label { font-size: 11.5px; color: #5e6b80; margin-left: 2px; }
+.tr-meta { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: 2px; font-size: 11px; color: var(--ink-3); }
+.tr-meta::before { content: '·'; color: #b6c0cf; margin-right: 2px; }
 .tr-err { color: var(--red); font-weight: 600; }
 .tr-err-d { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tr-text { border-left: 3px solid #93c5fd; background: #f6faff; border-radius: 0 8px 8px 0; padding: 8px 12px; }

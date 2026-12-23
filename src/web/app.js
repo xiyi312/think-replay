@@ -19,12 +19,11 @@
       docTitleHome: '思考回放 · think-replay',
       docTitleRecord: '执行记录',
       lang: '说明语言',
-      trLabel: '内容译文',
-      trTitle: '把展开的思考、回复、输出按需译成中文（只发送该条文本给翻译源；原文始终保留）',
-      trOrig: '原文',
-      trOn: '中文',
-      trTabOrig: '原文',
-      trTabTr: '中文译文',
+      trKindThinking: '思考过程 · 译文',
+      trKindReply: '回复 · 译文',
+      trKindOutput: '执行输出 · 译文',
+      trKindUser: '提问 · 译文',
+      trTitle: '只翻译这一条（只发送该条文本给翻译源；原文始终保留）',
       trLoading: '正在翻译…',
       trFailed: '翻译失败',
       trRetry: '重试',
@@ -169,12 +168,11 @@
       docTitleHome: 'ThinkReplay · think-replay',
       docTitleRecord: 'Execution Record',
       lang: 'UI language',
-      trLabel: 'Content',
-      trTitle: 'Translate expanded thinking, replies and output into English on demand (only that entry is sent to the translator; original is kept)',
-      trOrig: 'Original',
-      trOn: 'English',
-      trTabOrig: 'Original',
-      trTabTr: 'English translation',
+      trKindThinking: 'Thinking · Translation',
+      trKindReply: 'Reply · Translation',
+      trKindOutput: 'Output · Translation',
+      trKindUser: 'Prompt · Translation',
+      trTitle: 'Translate this entry only (only its text is sent to the translator; the original is kept)',
       trLoading: 'Translating…',
       trFailed: 'Translation failed',
       trRetry: 'Retry',
@@ -418,8 +416,7 @@
     expanded: new Set(),
     limit: 400,
     fontScale: 100,
-    contentTranslated: false,
-    trOverride: new Map(), // entry key -> 'orig' | 'tr'
+    trOn: new Set(), // 正在显示译文的条目 key（逐条切换，默认关）
     trCache: new Map(), // `${to}::${text}` -> { status, text, provider, error, same }
     thumbUrl: '',
     live: false,
@@ -932,10 +929,6 @@
     const langBtns =
       '<button class="lang-btn' + (state.lang === 'en' ? ' active' : '') + '" data-lang="en">EN</button>' +
       '<button class="lang-btn' + (state.lang === 'zh' ? ' active' : '') + '" data-lang="zh">中文</button>';
-    const trBtns =
-      '<button class="lang-btn tr-btn' + (!state.contentTranslated ? ' active' : '') + '" data-tr="off">' + t('trOrig') + '</button>' +
-      '<button class="lang-btn tr-btn' + (state.contentTranslated ? ' active' : '') + '" data-tr="on">' + t('trOn') + '</button>';
-
     let right = '';
     if (mode === 'record') {
       const s = state.trace ? state.trace.session : null;
@@ -972,9 +965,6 @@
       '</button>' +
       '<span class="tb-divider"></span>' +
       '<div class="lang-switch"><span class="lang-label">' + t('lang') + '</span>' + langBtns + '</div>' +
-      (mode === 'record' && !OFFLINE
-        ? '<span class="tb-divider"></span><div class="lang-switch tr-switch" title="' + esc(t('trTitle')) + '"><span class="lang-label">' + t('trLabel') + '</span>' + trBtns + '</div>'
-        : '') +
       '</div>' +
       '<div class="tb-right">' +
       right +
@@ -1103,16 +1093,32 @@
   // ============================================================
   //  内容译文（按需翻译展开条目）
   // ============================================================
-  /** 与 src/translate/translate.mjs 的 needsTranslation 一致：只翻“确实不是目标语言”的文本 */
-  function needsTrClient(raw, to) {
+  function scriptStatsClient(raw) {
     let text = String(raw || '')
       .replace(/```[\s\S]*?```/g, ' ')
       .replace(/`[^`\n]+`/g, ' ')
       .replace(/https?:\/\/\S+/g, ' ');
     const cjk = (text.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length;
     const latin = (text.match(/[A-Za-z]{2,}/g) || []).length;
+    return { cjk, latin };
+  }
+  /** 与 src/translate/translate.mjs 的 needsTranslation 一致：只翻“确实不是目标语言”的文本 */
+  function needsTrClient(raw, to) {
+    const { cjk, latin } = scriptStatsClient(raw);
     if (to === 'en') return cjk >= 4 && cjk >= latin * 0.9;
     return latin >= 8 && cjk < latin * 1.6;
+  }
+  /** 条目右上「EN / 中文」两段按钮的标签（源语言 / 目标语言） */
+  function trLabelsOf(e) {
+    const st = scriptStatsClient(trSourceOf(e));
+    const srcIsCjk = st.cjk >= 4 && st.cjk * 0.8 >= st.latin;
+    return { source: srcIsCjk ? '中文' : 'EN', target: trTarget() === 'en' ? 'EN' : '中文' };
+  }
+  function trKindLabelOf(e) {
+    if (e.kind === 'thinking') return t('trKindThinking');
+    if (e.kind === 'user') return t('trKindUser');
+    if (e.kind === 'reply' || e.kind === 'note') return t('trKindReply');
+    return t('trKindOutput');
   }
   function trTarget() {
     return state.lang === 'en' ? 'en' : 'zh-CN';
@@ -1133,8 +1139,7 @@
     return trTarget() + '::' + trSourceOf(e);
   }
   function trModeOf(e) {
-    if (state.trOverride.has(e.key)) return state.trOverride.get(e.key);
-    return state.contentTranslated ? 'tr' : 'orig';
+    return state.trOn.has(e.key) ? 'tr' : 'orig';
   }
   function trProviderLabel(p) {
     if (p === 'google') return t('trProviderGoogle');
@@ -1203,11 +1208,15 @@
         body = trDoneHtml(e, item.text || '');
       }
     }
+    const lab = trLabelsOf(e);
     return (
       '<div class="tr-box' + (mode === 'tr' ? ' is-tr' : '') + '" data-tr-entry="' + esc(e.key) + '" data-tr-target="' + esc(trTarget()) + '">' +
       '<div class="tr-bar">' +
-      '<button class="tr-tab' + (mode === 'orig' ? ' active' : '') + '" data-tr-mode="orig" data-tr-key="' + esc(e.key) + '">' + esc(t('trTabOrig')) + '</button>' +
-      '<button class="tr-tab' + (mode === 'tr' ? ' active' : '') + '" data-tr-mode="tr" data-tr-key="' + esc(e.key) + '">' + esc(t('trTabTr')) + '</button>' +
+      '<span class="tr-seg" title="' + esc(t('trTitle')) + '">' +
+      '<button class="tr-tab' + (mode === 'orig' ? ' active' : '') + '" data-tr-mode="orig" data-tr-key="' + esc(e.key) + '" aria-pressed="' + (mode === 'orig') + '">' + esc(lab.source) + '</button>' +
+      '<button class="tr-tab' + (mode === 'tr' ? ' active' : '') + '" data-tr-mode="tr" data-tr-key="' + esc(e.key) + '" aria-pressed="' + (mode === 'tr') + '">' + esc(lab.target) + '</button>' +
+      '</span>' +
+      '<span class="tr-label">' + esc(trKindLabelOf(e)) + '</span>' +
       (meta ? '<span class="tr-meta">' + meta + '</span>' : '') +
       '</div>' +
       '<div class="tr-body">' + body + '</div>' +
@@ -1689,24 +1698,10 @@
     } catch (e) {}
   }
 
-  function updateTrButtons() {
-    $$('.tr-btn').forEach((b) => {
-      const on = b.dataset.tr === 'on';
-      b.classList.toggle('active', on === !!state.contentTranslated);
-    });
-  }
-
-  function toggleContentTr(on) {
-    state.contentTranslated = !!on;
-    state.trOverride.clear();
-    savePref('translate', on ? '1' : '0');
-    updateTrButtons();
-    renderListArea();
-  }
-
   function setEntryTr(key, mode) {
     if (mode !== 'tr' && mode !== 'orig') return;
-    state.trOverride.set(key, mode);
+    if (mode === 'tr') state.trOn.add(key);
+    else state.trOn.delete(key);
     const e = state.model && state.model.byKey.get(key);
     if (!e) return;
     const art = document.querySelector('.entry[data-key="' + key + '"]');
@@ -1723,7 +1718,7 @@
   function setLang(lang) {
     if (lang !== 'zh' && lang !== 'en') return;
     state.lang = lang;
-    state.trOverride.clear();
+    state.trOn.clear();
     savePref('lang', lang);
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
     if (state.view === 'record' && state.trace) {
@@ -1903,10 +1898,10 @@
           '<li><b>左侧「记录目录」</b>切换分组（每轮一组）、「技术对照」（工具次数 / 耗时）或「文件与校验值」。</li>' +
           '<li><b>搜索框</b>过滤对话、命令、输出；分类小标签可按 对话 / 思考 / 命令 / 文件 / 工具 / 图片 / 出错 过滤。</li>' +
           '<li><b>右上缩略图</b>点开是大图预览：滚轮缩放、拖拽、保存 PNG；记录里的图片也支持同样预览。</li>' +
-          '<li>顶栏 <b>A− / A+</b> 可整体放大或缩小文字；<b>说明语言</b>切换中文 / English（只影响界面说明）。英文的思考 / 回复 / 输出可打开顶栏 <b>内容译文</b>，或点条目里的「中文译文」按需翻译，随时切回「原文」。</li>' +
+          '<li>顶栏 <b>A− / A+</b> 可整体放大或缩小文字；<b>说明语言</b>切换中文 / English（只影响界面说明）。展开英文的思考 / 回复 / 输出后，点正文上方的 <b>EN / 中文</b>（旁边写着「思考过程 · 译文」「执行输出 · 译文」）就只翻译这一条，随时点 EN 切回原文。</li>' +
           '</ul></section>' +
           '<section><h4>快捷键</h4><p><kbd>/</kbd> 聚焦搜索　<kbd>Esc</kbd> 关闭预览 / 弹窗</p></section>' +
-          '<section><h4>数据与隐私</h4><p>只读本机会话文件，只监听 127.0.0.1。默认不发起外部请求；只有你打开「内容译文」或点「译文」时，才把该条文本发给翻译源（默认 Google 翻译，可用 <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> 换成本机 LLM；译文缓存在本机 <code>~/.think-replay/</code>）。「导出 JSON」「导出 Markdown」「原始文件包」始终使用原文。</p></section>'
+          '<section><h4>数据与隐私</h4><p>只读本机会话文件，只监听 127.0.0.1。默认不发起外部请求；只有你点某一条的「译文」按钮时，才把这一条的文本发给翻译源（默认 Google 翻译，可用 <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> 换成本机 LLM；译文缓存在本机 <code>~/.think-replay/</code>）。「导出 JSON」「导出 Markdown」「原始文件包」始终使用原文。</p></section>'
         );
       }
       return (
@@ -1917,10 +1912,10 @@
         '<li><b>Left rail</b> switches groups (one per turn), the technical view, or files & checksums.</li>' +
         '<li><b>Search</b> filters dialogue, commands and output; chips filter by type.</li>' +
         '<li><b>The thumbnail</b> opens a zoomable preview (wheel, drag, save PNG); images in the record preview the same way.</li>' +
-        '<li><b>A− / A+</b> scale the whole page; <b>UI language</b> switches Chinese / English for interface text only. For Chinese thinking / replies / output, turn on <b>Content</b> in the top bar or click “English translation” inside an entry to translate on demand — the original is one click away.</li>' +
+        '<li><b>A− / A+</b> scale the whole page; <b>UI language</b> switches Chinese / English for interface text only. For Chinese thinking / replies / output, expand an entry and click the <b>中文 / EN</b> toggle (labelled “Thinking · Translation”, “Output · Translation”) — it translates just that entry, and one click switches back to the original.</li>' +
         '</ul></section>' +
         '<section><h4>Shortcuts</h4><p><kbd>/</kbd> focus search　<kbd>Esc</kbd> close preview / dialog</p></section>' +
-        '<section><h4>Privacy</h4><p>Reads local session files only and listens on 127.0.0.1 only. No external request is made unless you turn on <b>Content</b> translation or click “English translation”: then that entry’s text is sent to the translator (Google Translate by default; set <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> to use your own local LLM). Translations are cached under <code>~/.think-replay/</code>. Export JSON / Markdown / raw bundle always use the original text.</p></section>'
+        '<section><h4>Privacy</h4><p>Reads local session files only and listens on 127.0.0.1 only. No external request is made unless you click the translation toggle on a specific entry: then only that entry’s text is sent to the translator (Google Translate by default; set <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> to use your own local LLM). Translations are cached under <code>~/.think-replay/</code>. Export JSON / Markdown / raw bundle always use the original text.</p></section>'
       );
     }
     // source & gaps
@@ -1940,7 +1935,7 @@
         '<section><h4>已知缺项</h4><ul>' +
         '<li>没有录屏、鼠标轨迹与界面截图（本工具只读记录文本）。</li>' +
         '<li>系统注入只保留 400 字预览并默认折叠，完整原文请看「原始文件」。</li>' +
-        '<li>记录原文不改写、不补写；「内容译文」是按需生成的自动翻译（可切回原文），不是记录本身。</li>' +
+        '<li>记录原文不改写、不补写；条目里的译文是按需生成的自动翻译（可随时切回原文），不是记录本身。</li>' +
         '<li>图片仅在路径出现在工具参数里、且本机文件仍存在时才能预览；离线导出文件不内嵌媒体。</li>' +
         '<li>每条耗时由相邻记录的时间戳差估算。</li>' +
         '</ul></section>'
@@ -1952,7 +1947,7 @@
       '<section><h4>Known gaps</h4><ul>' +
       '<li>No screen recording or mouse trace — text records only.</li>' +
       '<li>System context keeps a 400-character preview and is folded by default; use “Raw file” for the original.</li>' +
-      '<li>Recorded text is never rewritten; “Content” translation is an on-demand machine translation shown alongside the original, not part of the record.</li>' +
+      '<li>Recorded text is never rewritten; the per-entry translation is an on-demand machine translation you can switch off, not part of the record.</li>' +
       '<li>Images preview only when a path appears in tool arguments and the file still exists locally; offline exports do not embed media.</li>' +
       '<li>Per-entry durations are estimated from adjacent timestamps.</li>' +
       '</ul></section>'
@@ -2108,7 +2103,7 @@
     state.hideMarked = false;
     state.marked = new Set();
     state.expanded = new Set();
-    state.trOverride = new Map();
+    state.trOn = new Set();
     state.trCache = new Map();
     state.limit = 400;
     state.liveRev = '';
@@ -2200,11 +2195,7 @@
       }
       const langBtn = hit('.lang-btn');
       if (langBtn) {
-        if (langBtn.classList.contains('tr-btn')) {
-          toggleContentTr(langBtn.dataset.tr === 'on');
-        } else {
-          setLang(langBtn.dataset.lang);
-        }
+        setLang(langBtn.dataset.lang);
         return;
       }
       const trTab = hit('.tr-tab');
@@ -2496,7 +2487,6 @@
   // ============================================================
   function init() {
     state.lang = loadPref('lang', 'zh') === 'en' ? 'en' : 'zh';
-    state.contentTranslated = loadPref('translate', '0') === '1';
     state.fontScale = Math.max(80, Math.min(140, Number(loadPref('fontScale', '100')) || 100));
     document.documentElement.lang = state.lang === 'en' ? 'en' : 'zh-CN';
     bind();
