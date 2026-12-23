@@ -176,3 +176,27 @@ test('两个 WorkBuddy 适配器实例的缓存/根目录互相独立', () => {
   assert.equal(wb.workbuddy.listSessions().length, 1);
   assert.equal(wb.workbuddyAI.listSessions().length, 1);
 });
+
+// ---------- 内容译文：纯函数（不联网） ----------
+const tr = await import('../src/translate/translate.mjs');
+
+test('translate: 只在文本确实不是目标语言时才翻译', () => {
+  assert.equal(tr.needsTranslation('The user wants me to polish the README and push it to GitHub.', 'zh-CN'), true);
+  assert.equal(tr.needsTranslation('这是一段中文思考，只夹了 README 和 GitHub 两个词。', 'zh-CN'), false);
+  assert.equal(tr.needsTranslation('```bash\ngit push -u origin main\n```', 'zh-CN'), false);
+  assert.equal(tr.needsTranslation('用户希望我完善 README 并推送到 GitHub 仓库。', 'en'), true);
+  assert.equal(tr.needsTranslation('The user wants me to polish README.', 'en'), false);
+});
+
+test('translate: 围栏代码块不送翻译，行内代码与 URL 用占位符保护', () => {
+  const text = 'Run `git push` and open https://example.com/a.\n\n```bash\ngit status\n```\n\nDone.';
+  const parts = tr.splitByFences(text);
+  assert.equal(parts.filter((p) => p.code).length, 1);
+  assert.ok(parts.find((p) => p.code).text.includes('git status'));
+  const { text: protectedText, items } = tr._internals.protectInline('Run `git push` and open https://example.com/a.');
+  assert.ok(protectedText.includes('⟦0⟧') && protectedText.includes('⟦1⟧'));
+  assert.ok(!protectedText.includes('git push') && !protectedText.includes('example.com'));
+  assert.deepEqual(items, ['`git push`', 'https://example.com/a']);
+  // 回填时容忍 Google 插入的零宽空格
+  assert.equal(tr._internals.restoreInline('运行⟦0⟧并打开\u200b⟦1⟧。', items), '运行`git push`并打开https://example.com/a。');
+});

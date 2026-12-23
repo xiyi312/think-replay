@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { listAdapters, adapterAvailable } from '../adapters/index.mjs';
 import { buildTrace } from '../core/build.mjs';
 import { renderOfflineHtml } from './export.mjs';
+import { translateText, translatorInfo } from '../translate/translate.mjs';
 
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
 
@@ -288,12 +289,66 @@ export function createServer() {
     res.on('error', cleanup);
   }
 
+  function readJsonBody(req, maxBytes = 512 * 1024) {
+    return new Promise((resolve, reject) => {
+      let size = 0;
+      let over = false;
+      const chunks = [];
+      req.on('data', (c) => {
+        if (over) return;
+        size += c.length;
+        if (size > maxBytes) {
+          over = true;
+          const e = new Error('request too large');
+          e.status = 413;
+          reject(e);
+          return;
+        }
+        chunks.push(c);
+      });
+      req.on('end', () => {
+        if (over) return;
+        try {
+          resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+        } catch {
+          const e = new Error('invalid json');
+          e.status = 400;
+          reject(e);
+        }
+      });
+      req.on('error', reject);
+    });
+  }
+
+  async function handleTranslate(req, res) {
+    try {
+      const body = await readJsonBody(req);
+      const to = body && (body.to === 'en' || body.to === 'zh-CN') ? body.to : '';
+      const text = body && typeof body.text === 'string' ? body.text : '';
+      if (!to || !text.trim()) return sendJson(res, 400, { ok: false, error: 'bad_request' });
+      const r = await translateText({ text, to });
+      return sendJson(res, 200, Object.assign({ ok: true, to }, r));
+    } catch (err) {
+      const status = (err && err.status) || 502;
+      if (status >= 500) console.error('[think-replay] translate error:', (err && err.message) || err);
+      return sendJson(res, status, { ok: false, error: 'translate_failed', message: String((err && err.message) || err) });
+    }
+  }
+
   function handle(req, res) {
+    const url = new URL(req.url || '/', 'http://127.0.0.1');
+    const pathname = url.pathname;
+
+    if (pathname === '/api/translate') {
+      // 内容译文：按需翻译单条文本（POST { text, to }）
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' });
+      handleTranslate(req, res);
+      return;
+    }
+
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       return sendJson(res, 405, { error: 'method_not_allowed' });
     }
-    const url = new URL(req.url || '/', 'http://127.0.0.1');
-    const pathname = url.pathname;
 
     if (pathname === '/' || pathname === '/index.html') {
       const html = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
@@ -307,7 +362,7 @@ export function createServer() {
     }
 
     if (pathname === '/api/health') {
-      return sendJson(res, 200, { ok: true, name: 'think-replay', version: '0.1.0' });
+      return sendJson(res, 200, { ok: true, name: 'think-replay', version: '0.1.0', translate: translatorInfo() });
     }
 
     if (pathname === '/api/adapters') {

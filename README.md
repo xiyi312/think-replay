@@ -10,9 +10,10 @@
 
 ![执行记录页](docs/screenshots/record.png)
 
-- **本地优先**：只监听 `127.0.0.1`，不请求任何外部网络，数据不出本机
+- **本地优先**：只监听 `127.0.0.1`；默认不发起任何外部请求。只有打开「内容译文」或点条目里的「译文」时，才把该条文本发给翻译源（默认 Google 翻译，可改成自己的本机 LLM，也可整体关闭）
 - **可插拔多 Agent**：核心只认统一的 Trace 模型；接一个新 Agent 只写一个 adapter，core 与界面一行不改（内置 **WorkBuddy** 与 **WorkBuddy AI** 两个适配器；OpenCode 等有会话后按同一契约接入）
 - **逐条可核对**：命令有深色「原命令 · shell 记录」块 + 自动「展开解释」+ 执行输出（带 `退出码 N`）；输出里提到的本地图片会直接出缩略图，点了放大；工具参数 / 输出 / 用户的系统注入 / 记录字段 JSON 都能单独展开
+- **按需译文**：英文的思考 / 回复 / 命令输出可一键译成中文（EN 界面下把中文译成 English）；每个条目有「原文 / 中文译文」页签，顶栏「内容译文」可全局切换；原文始终保留、译文不写回 Trace、结果缓存在本机
 - **看清全局**：左侧目录按轮次分组，另有「技术对照」「文件与校验值」；右上角是整段会话的轨迹总览图（可放大、可保存 PNG）
 - **可带走**：导出 JSON、下载「原始文件包」（zip：原始 JSONL + 记录里引用且仍存在的图片）、导出单文件离线 HTML（断网可开）
 
@@ -20,6 +21,7 @@
 
 - [30 秒上手](#30-秒上手)
 - [界面怎么读](#界面怎么读)
+- [内容译文怎么工作](#内容译文怎么工作)
 - [数据从哪来](#数据从哪来)
 - [架构](#架构)
 - [新增一个 Agent 适配器](#新增一个-agent-适配器)
@@ -75,6 +77,12 @@ node bin/think-replay.js serve --port 5178
 | `THINK_REPLAY_WORKBUDDY_DIR` | `~/.workbuddy/projects` | WorkBuddy 会话目录 |
 | `THINK_REPLAY_WORKBUDDY_AI_DIR` | `~/.workbuddy-ai/projects` | WorkBuddy AI 会话目录（记录格式与 WorkBuddy 相同） |
 | `THINK_REPLAY_NODE` | 自动探测 | 启动器使用哪个 node（需 ≥ 18） |
+| `THINK_REPLAY_TRANSLATE_PROVIDER` | `google`（设了 LLM_BASE_URL 则 `llm`） | 翻译源：`google` / `llm` / `off`（关闭） |
+| `THINK_REPLAY_LLM_BASE_URL` | — | OpenAI 兼容接口地址，如本机 `http://127.0.0.1:11434/v1` |
+| `THINK_REPLAY_LLM_MODEL` | `gpt-4o-mini` | 走 `llm` 时的模型名 |
+| `THINK_REPLAY_LLM_API_KEY` | 空（或 `OPENAI_API_KEY`） | 走 `llm` 时的 Key；本机接口可留空 |
+| `THINK_REPLAY_TRANSLATE_PROXY` | 直连失败后自动试 `http://127.0.0.1:7890` | 访问翻译接口的 HTTP 代理；填 `off` 关闭代理兜底 |
+| `THINK_REPLAY_TRANSLATE_CACHE` | `~/.think-replay/translate-cache.json` | 译文磁盘缓存；填 `off` 不落盘 |
 
 ## 界面怎么读
 
@@ -82,7 +90,7 @@ node bin/think-replay.js serve --port 5178
 
 **顶栏**
 
-- 左：品牌（点回会话列表）；品牌右侧是 `说明语言 EN / 中文`（只切换界面说明，不翻译记录正文）
+- 左：品牌（点回会话列表）；品牌右侧是 `说明语言 EN / 中文`（只切换界面说明）与 `内容译文 原文 / 中文`（EN 界面下为 `Content Original / English`：把展开的思考 / 回复 / 输出按需译成当前界面语言，默认关闭）
 - 右：`隐藏已标记 N` 开关 · `记录范围`（全部 / 仅某一轮）· `导出 JSON` · `原始文件包`（zip：原始 JSONL + 记录里引用且存在的图片）· `A− / A+`（整页文字缩放）
 
 **标题区**
@@ -122,6 +130,52 @@ node bin/think-replay.js serve --port 5178
 每条底部：`查看记录字段`（该条的结构化 JSON：编号、组、时间、耗时、参数元信息）· `复制`（复制原文 / 命令+输出）· `A01 ↗`（锚点链接，可直接发给别人定位到这一条）。
 
 **放大预览**：点右上「轨迹取样」缩略图或任何图片缩略图 → 全屏预览：滚轮缩放、拖拽移动、双击 1:1 / 适应、`保存 PNG`、`Esc` 关闭。
+
+**内容译文**：展开一条思考 / 回复 / 命令输出后，正文上方有 `原文 | 中文译文` 两个小页签（EN 界面下是 `Original | English translation`）：
+
+- 点 `中文译文` 只翻译这一条；译好后标注翻译源（`Google 翻译 · 自动翻译` 或 `LLM · 自动翻译`），点 `原文` 随时切回
+- 顶栏 `内容译文 中文` 是全局开关：打开后所有已展开的条目自动显示译文，收起/展开任意条目都会按需翻译
+- 已是目标语言的文本（中文思考等）不显示译文页签，也不发请求；纯代码块 / 太短的文本不会触发翻译
+- 翻译只发这一条的正文文本；代码块不送翻译，行内代码与 URL 用占位符保护，译文仍保留 Markdown 格式；失败时显示原因与 `重试`
+- 译文缓存在内存与 `~/.think-replay/translate-cache.json`，二次查看即时显示；离线导出 HTML 不含翻译（始终是原文）
+
+![内容译文](docs/screenshots/translate.png)
+
+## 内容译文怎么工作
+
+不是调浏览器翻译插件，也不需要 API Key（默认走 Google 翻译的免密钥 `gtx` 端点）：
+
+```
+用户点「中文译文」或打开顶栏「内容译文」
+        │  POST /api/translate { text, to }
+        ▼
+src/translate/translate.mjs
+  1. needsTranslation()：判断是否确实不是目标语言（中文原文不送翻译）
+  2. splitByFences() / protectInline()：围栏代码块跳过，行内代码与 URL 换成占位符
+  3. 按 3500 字分块 → 翻译源
+       · google：translate.googleapis.com（直连，失败自动试 127.0.0.1:7890 代理）
+       · llm   ：任意 OpenAI 兼容 /chat/completions（本机 Ollama / vLLM / 自有 API）
+  4. 回填占位符 → 与原 Markdown 合并
+  5. 本地缓存（内存 + ~/.think-replay/translate-cache.json）
+        │
+        ▼
+前端把译文按 Markdown 渲染到当前条目；原文仍留在「原文」页签里
+```
+
+**换成自己的 LLM / 关闭外部翻译**：
+
+```bash
+# 例：用本机 OpenAI 兼容接口（如 Ollama / vLLM / LM Studio）
+THINK_REPLAY_TRANSLATE_PROVIDER=llm \
+THINK_REPLAY_LLM_BASE_URL=http://127.0.0.1:11434/v1 \
+THINK_REPLAY_LLM_MODEL=qwen2.5:7b \
+node bin/think-replay.js serve
+
+# 或完全关闭内容译文（按钮仍在，点击会显示已停用）
+THINK_REPLAY_TRANSLATE_PROVIDER=off node bin/think-replay.js serve
+```
+
+国内网络直连 Google 不通时无需手动配代理：直连失败后会自动尝试本机 `http://127.0.0.1:7890`（Clash 默认端口），成功后本次进程记住该通道；代理地址不同就用 `THINK_REPLAY_TRANSLATE_PROXY=http://127.0.0.1:端口` 指定。
 
 **标记与隐藏**：点行首眼睛 = 标记（适合分享前藏敏感条目）；打开顶栏 `隐藏已标记` 后，被标记的条目不再显示。
 
@@ -171,6 +225,7 @@ src/core/build.mjs   buildTrace()  ──►  Trace { session, turns[], steps[] 
 src/server/server.mjs  ──►  /api/sessions · /api/trace/:id · /api/watch/:id (SSE)
                             /api/media/:id?path=（记录内图片预览）· /api/export/:id（单文件离线 HTML）
                             /api/bundle/:id（原始文件包 zip）· /api/raw/:id（原始 JSONL）
+                            /api/translate（POST：按需翻译单条文本）
               │
               ▼
 src/web/  （index.html + styles.css + app.js，纯静态、无构建、无外链资源）
@@ -187,8 +242,10 @@ src/
   adapters/
     index.mjs      适配器注册表（registerAdapter / getAdapter / listAdapters）
     workbuddy.mjs  WorkBuddy 系列适配器工厂 → workbuddy + workbuddy-ai 两个实例（内置，已实测）
+  translate/
+    translate.mjs  内容译文：语言判断 / 代码保护 / Google 与 LLM 双翻译源 / 代理兜底 / 本地缓存
   server/
-    server.mjs     本地 HTTP 服务 + SSE 实时跟随 + 记录内图片白名单 + 原始文件下载
+    server.mjs     本地 HTTP 服务 + SSE 实时跟随 + 记录内图片白名单 + 原始文件下载 + /api/translate
     export.mjs     离线单文件 HTML：内联 CSS / JS / Trace 数据
   web/
     index.html · styles.css · app.js    执行记录页（本文件的界面）
@@ -232,6 +289,7 @@ npm test        # 内部是 node --test：core + 两个内置 adapter 的单元�
 
 - 测试不依赖网络；`test/fixtures/` 与 `examples/demo/` 全部是合成数据，不含真实会话。
 - 仅使用 Node 内置模块（`node:http` / `node:fs` / `node:path` / `node:url` / `node:test`），没有 `node_modules` 需要安装。
+- 单测 8/8（含翻译语言判断、代码块/行内代码保护）；内容译文端到端 22/22（`examples/demo` 合成数据：API 校验、页签切换、原文回切、缓存命中、全局开关、中文不误翻、命令输出翻译、EN 界面中译英）
 - 界面用真实 WorkBuddy / WorkBuddy AI 会话做过端到端验证（Playwright + 本机 Edge headless，76 项检查）：首页 Agent 侧栏（全部 / WorkBuddy / WorkBuddy AI 过滤与计数）、记录页、展开/收起、分类（含协作）、搜索、只看某轮、标记与隐藏已标记、技术对照、文件视图、轨迹/图片放大预览、看图条目 `/api/media` 200、命令退出码、中英切换、A±、导出 JSON / Markdown、原始文件包 zip 完整性、锚点定位、2836 步 / 173 轮的超大会话（默认只渲染前 400 条 + 「显示更多」）、离线单文件在新窗口可展开、WorkBuddy AI 会话（710 步）可正常打开。
 - 文档里的截图由 `examples/demo/` 的合成数据生成（`Demo-Model-1`），可复现。
 
@@ -241,6 +299,7 @@ npm test        # 内部是 node --test：core + 两个内置 adapter 的单元�
 
 - 只读本机会话文件；HTTP 服务只绑定 `127.0.0.1`
 - 页面不引入任何外部资源（无 CDN、无统计、无外链字体）
+- 默认不发起外部请求；只有打开「内容译文」或点「中文译文」时，才把该条正文发给翻译源（默认 Google 翻译，可 `THINK_REPLAY_TRANSLATE_PROVIDER=llm` 换成本机 LLM / `off` 关闭）；译文缓存保存在本机 `~/.think-replay/`
 - 「原始文件包」是本地打包的 zip（原始 JSONL + 记录引用的图片）；「导出 JSON」「离线 HTML」「轨迹 PNG」都是本地生成的文件
 - 轨迹缩略图是根据记录生成的折线图，不是录屏、也不是视频
 - 仓库里的示例数据与截图均为合成内容，不含任何真实用户会话
@@ -256,6 +315,7 @@ npm test        # 内部是 node --test：core + 两个内置 adapter 的单元�
 | 说明语言 EN / 中文、隐藏已标记、记录范围、导出 JSON、原始文件包 | 相同（说明语言只切界面说明，不翻译记录正文；原始文件包 = zip：原始 JSONL + 引用图片） |
 | 类型：命令 / 视频 / 图片 / 协作 / 答复 | 命令 / 视频 / 看图 / 协作 / 答复，另有 用户 / 思考 / 文件 / 工具 / 备注 |
 | 视频 / 图片点击放大预览 | 轨迹图与记录内图片都可点开放大（滚轮、拖拽、保存 PNG） |
+| 执行输出 · 译文切换 | 思考 / 回复 / 命令输出都支持 `原文 / 译文` 页签，顶栏「内容译文」全局切换，原文随时可回 |
 | 预算、页码等专用统计 | 无对应；已知缺项在「查看来源与缺项」里逐条写明（无录屏、无鼠标轨迹、无翻译、系统注入只留预览等） |
 
 ## 路线图
@@ -263,7 +323,7 @@ npm test        # 内部是 node --test：core + 两个内置 adapter 的单元�
 - [ ] Claude Code / Codex / OpenCode 适配器（OpenCode 本机暂无会话，待有记录后接）
 - [ ] 文件与校验值：真实 SHA-256（对仍存在的小文件）
 - [ ] 视频 / 帧序列类记录的预览（现在只显示路径）
-- [ ] 命令输出的多语言译文切换（参考工具的 EN/中文「执行输出 · 译文」）
+- [ ] 离线导出时内嵌已缓存译文；更多翻译源（Bing / DeepL / 本机模型）与术语表
 - [ ] 深色主题、更多快捷键
 
 ## License
