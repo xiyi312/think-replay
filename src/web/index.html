@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>思考回放 · think-replay</title>
+  <meta name="description" content="把 AI Agent 的思考过程变成可回放的网页 —— 本地、离线优先、可插拔多 Agent 适配">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e5484d'/%3E%3Cpath d='M8 20c2.6-8 5-8 7.6 0s5 8 7.6 0' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="static/styles.css">
+</head>
+<body>
+  <div id="app" class="app"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="help-dialog" class="help-dialog">
+    <div class="hd-head">
+      <div>
+        <h2>使用说明</h2>
+        <p class="hd-sub">把 Agent 的思考过程，当作一段可以播放的轨迹来读</p>
+      </div>
+      <button class="icon-btn hd-close" id="help-close" aria-label="关闭">✕</button>
+    </div>
+    <div class="hd-body">
+      <section>
+        <h4>它在做什么</h4>
+        <p>读取本机 Agent 会话记录（目前是 WorkBuddy 的 JSONL），把每一步拆成「思考、工具调用、工具结果、回复」，再拼成一条可回放的时间线。</p>
+      </section>
+      <section>
+        <h4>三个颜色</h4>
+        <p><span class="lg-dot" style="background:#7c5cfc"></span> 紫色 = 思考（模型的推理）　<span class="lg-dot" style="background:#e5484d"></span> 红色 = 工具调用（附参数与结果）　<span class="lg-dot" style="background:#2f6bff"></span> 蓝色 = 回复（最终说给人听的话）</p>
+      </section>
+      <section>
+        <h4>回放轴 ≠ 真实时间</h4>
+        <p>真实时间轴很长（一等几分钟）。回放轴把每一步压到 0.15s–12s 之间，所以回放总长度比顶部写的「跨度」短。倍速支持 1x / 2x / 4x / 8x / 16x。</p>
+      </section>
+      <section>
+        <h4>怎么操作</h4>
+        <p>点下方波形时间轴拖动定位；点右侧轮次卡跳到那一轮；点对话里任意一步看它的完整原文（左下「步骤详情」）。快捷键：<kbd>空格</kbd> 播放/暂停 · <kbd>←</kbd> <kbd>→</kbd> 上一步/下一步 · <kbd>R</kbd> 回到开头。</p>
+      </section>
+      <section>
+        <h4>数据与隐私</h4>
+        <p>只读本机会话文件，只监听 <code>127.0.0.1</code>，不发起任何外部网络请求。「导出离线 HTML」会生成一个完全独立的单文件页面。</p>
+      </section>
+      <section>
+        <h4>多 Agent 适配</h4>
+        <p>适配器式架构：新增一个 Agent 只需在 <code>src/adapters/</code> 下加一个 adapter，把它的原生记录映射成统一事件；core 与这个页面一行都不用改。详见仓库 README。</p>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="static/app.js"></script>
+</body>
+</html>
