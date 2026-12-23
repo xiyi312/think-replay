@@ -132,6 +132,8 @@ export default {
 
 ### WorkBuddy（已内置，见 `src/adapters/workbuddy.mjs`）
 
+> **WorkBuddy AI**（`~/.workbuddy-ai/projects/**/*.jsonl`）与 WorkBuddy 记录格式完全一致，已作为第二个实例注册（id `workbuddy-ai`）：在 `workbuddy.mjs` 里用 `createWorkbuddyAdapter({ id, name, envVar, defaultRoot })` 再建一个对象即可，无需新写解析。
+
 `~/.workbuddy/projects/<工作区>/<会话id>.jsonl`，每行一个 JSON 对象：
 
 | 记录 | 取什么 | → 事件 |

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_ROOT = path.join(here, 'fixtures', 'workbuddy');
 process.env.THINK_REPLAY_WORKBUDDY_DIR = FIXTURE_ROOT;
+process.env.THINK_REPLAY_WORKBUDDY_AI_DIR = FIXTURE_ROOT; // 两个产品格式一致，共用一个 fixture
 
 const wb = await import('../src/adapters/workbuddy.mjs');
 const { buildTrace } = await import('../src/core/build.mjs');
@@ -142,4 +143,36 @@ test('buildTrace: 孤儿结果 / 未返回调用 / 未知事件 / 无用户开�
   });
   assert.equal(running.turns[0].steps[0].tool.status, 'running');
   assert.equal(running.turns[0].steps[0].tool.ok, null);
+});
+
+
+test('WorkBuddy AI 适配器：与 WorkBuddy 同格式、独立 id 前缀', () => {
+  const ai = wb.workbuddyAI;
+  assert.equal(ai.id, 'workbuddy-ai');
+  assert.equal(ai.name, 'WorkBuddy AI');
+  assert.equal(ai.available(), true);
+  const list = ai.listSessions();
+  assert.equal(list.length, 1);
+  const m = list[0];
+  assert.equal(m.id, 'workbuddy-ai:11111111-2222-3333-4444-555555555555');
+  assert.equal(m.source, 'workbuddy-ai');
+  // 与 WorkBuddy 的同名会话互不冲突
+  assert.notEqual(m.id, wb.listSessions()[0].id);
+  assert.equal(m.title, '修复登录 bug');
+  assert.equal(m.counts.turns, 2);
+  // 事件解析与 trace 构建与 WorkBuddy 一致
+  const trace = buildTrace({ session: m, events: ai.readSession(m) });
+  assert.equal(trace.source, 'workbuddy-ai');
+  assert.equal(trace.turns.length, 2);
+  assert.equal(trace.steps.length, 8);
+  assert.equal(trace.turns[0].steps[1].tool.name, 'Read');
+});
+
+test('两个 WorkBuddy 适配器实例的缓存/根目录互相独立', () => {
+  assert.notEqual(wb.workbuddy, wb.workbuddyAI);
+  assert.notEqual(wb.workbuddy.rootDir(), undefined);
+  assert.equal(typeof wb.workbuddyAI.watchKey, 'function');
+  // listSessions 使用各自的 env 根目录
+  assert.equal(wb.workbuddy.listSessions().length, 1);
+  assert.equal(wb.workbuddyAI.listSessions().length, 1);
 });

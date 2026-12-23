@@ -7,7 +7,7 @@
 ![执行记录页](docs/screenshots/record.png)
 
 - **本地优先**：只监听 `127.0.0.1`，不请求任何外部网络，数据不出本机
-- **可插拔多 Agent**：核心只认统一的 Trace 模型；接一个新 Agent 只写一个 adapter，core 与界面一行不改（目前内置 WorkBuddy 适配器）
+- **可插拔多 Agent**：核心只认统一的 Trace 模型；接一个新 Agent 只写一个 adapter，core 与界面一行不改（内置 **WorkBuddy** 与 **WorkBuddy AI** 两个适配器；OpenCode 等有会话后按同一契约接入）
 - **逐条可核对**：命令有深色「原命令 · shell 记录」块 + 自动「展开解释」+ 执行输出（带 `退出码 N`）；输出里提到的本地图片会直接出缩略图，点了放大；工具参数 / 输出 / 用户的系统注入 / 记录字段 JSON 都能单独展开
 - **看清全局**：左侧目录按轮次分组，另有「技术对照」「文件与校验值」；右上角是整段会话的轨迹总览图（可放大、可保存 PNG）
 - **可带走**：导出 JSON、下载「原始文件包」（zip：原始 JSONL + 记录里引用且仍存在的图片）、导出单文件离线 HTML（断网可开）
@@ -24,7 +24,11 @@ node bin/think-replay.js serve          # 默认 http://127.0.0.1:5177，自动�
 # 或 npm start
 ```
 
-先跑一个 WorkBuddy 会话（默认读取 `~/.workbuddy/projects/**/*.jsonl`），再打开页面：历史会话与进行中的会话都会列出来；进行中的会话会**实时跟随**（SSE 监听文件变化，自动同步）。
+打开页面即可：历史会话与进行中的会话都会列出来（默认读 `~/.workbuddy/projects/**/*.jsonl` 与 `~/.workbuddy-ai/projects/**/*.jsonl`）；进行中的会话会**实时跟随**（SSE 监听文件变化，自动同步）。
+
+**首页按 Agent 筛选**：左侧「Agent」侧栏列出本机可用的 Agent（全部 / WorkBuddy / WorkBuddy AI …，带各自会话数），点一个只看它的会话，默认「全部」；每个会话卡片与记录页标题区都带 Agent 标识。
+
+![首页](docs/screenshots/home.png)
 
 | 命令 | 说明 |
 | --- | --- |
@@ -36,6 +40,7 @@ node bin/think-replay.js serve          # 默认 http://127.0.0.1:5177，自动�
 | 环境变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `THINK_REPLAY_WORKBUDDY_DIR` | `~/.workbuddy/projects` | WorkBuddy 会话目录 |
+| `THINK_REPLAY_WORKBUDDY_AI_DIR` | `~/.workbuddy-ai/projects` | WorkBuddy AI 会话目录（记录格式与 WorkBuddy 相同） |
 
 ## 界面怎么读
 
@@ -97,7 +102,16 @@ WorkBuddy 把每个会话追加写到一个 JSONL 文件：
 ~/.workbuddy/projects/<工作区转义名>/<会话id>.jsonl      每行一条 JSON 记录
 ```
 
-`src/adapters/workbuddy.mjs` 的映射（→ 九种记录类型）：
+### WorkBuddy 与 WorkBuddy AI
+
+两个产品的 JSONL 记录格式一致，共用 `createWorkbuddyAdapter()` 工厂，只换 id / 名称 / 根目录：
+
+| 适配器 id | 显示名 | 会话目录 |
+| --- | --- | --- |
+| `workbuddy` | WorkBuddy | `~/.workbuddy/projects/**/*.jsonl` |
+| `workbuddy-ai` | WorkBuddy AI | `~/.workbuddy-ai/projects/**/*.jsonl` |
+
+会话 id 分别带 `workbuddy:` / `workbuddy-ai:` 前缀，互不冲突。字段映射（→ 九种记录类型）：
 
 | 原生记录 | 归一事件 | 执行记录里的类型 |
 | --- | --- | --- |
@@ -139,7 +153,7 @@ src/
     text.mjs       拆分 <user_query> / 折叠系统注入、截断工具
   adapters/
     index.mjs      适配器注册表（registerAdapter / getAdapter / listAdapters）
-    workbuddy.mjs  WorkBuddy 适配器（内置，已实测）
+    workbuddy.mjs  WorkBuddy 系列适配器工厂 → workbuddy + workbuddy-ai 两个实例（内置，已实测）
   server/
     server.mjs     本地 HTTP 服务 + SSE 实时跟随 + 记录内图片白名单 + 原始文件下载
     export.mjs     离线单文件 HTML：内联 CSS / JS / Trace 数据
@@ -169,7 +183,7 @@ Step    { index, n, turnIndex, kind: 'thinking' | 'tool' | 'reply' | 'note',
 
 ## 新增一个 Agent 适配器
 
-内置适配器：**WorkBuddy**（`workbuddy`）。Claude Code、Codex、OpenCode 等欢迎按同样的契约加，见 **[docs/adapters.md](docs/adapters.md)**（接口说明、最小模板、常见 Agent 记录对照与坑）。
+内置适配器：**WorkBuddy**（`workbuddy`）与 **WorkBuddy AI**（`workbuddy-ai`）。Claude Code、Codex、OpenCode 等欢迎按同样的契约加，见 **[docs/adapters.md](docs/adapters.md)**（接口说明、最小模板、常见 Agent 记录对照与坑）。
 
 要点：新建 `src/adapters/<agent>.mjs`，导出符合契约的对象，在 `src/adapters/index.mjs` 末尾 `registerAdapter(...)` 一行即可 —— core、server、界面全都不用改。
 
@@ -180,7 +194,7 @@ npm test        # 内部是 node --test：core + WorkBuddy adapter 的单元测�
 ```
 
 - 测试不依赖网络；`test/fixtures/` 全部是合成数据，不含真实会话。
-- 界面用真实 WorkBuddy 会话做过端到端验证（Playwright + 本机 Edge headless，67 项检查）：首页、记录页、展开/收起、分类（含协作）、搜索、只看某轮、标记与隐藏已标记、技术对照、文件视图、轨迹/图片放大预览、看图条目 /api/media 200、命令退出码、中英切换、A±、导出 JSON / Markdown、原始文件包 zip 完整性、锚点定位、2836 步 / 173 轮的超大会话（默认只渲染前 400 条 + 「显示更多」）、离线单文件在新窗口可展开。
+- 界面用真实 WorkBuddy / WorkBuddy AI 会话做过端到端验证（Playwright + 本机 Edge headless，76 项检查）：首页 Agent 侧栏（全部 / WorkBuddy / WorkBuddy AI 过滤与计数）、记录页、展开/收起、分类（含协作）、搜索、只看某轮、标记与隐藏已标记、技术对照、文件视图、轨迹/图片放大预览、看图条目 /api/media 200、命令退出码、中英切换、A±、导出 JSON / Markdown、原始文件包 zip 完整性、锚点定位、2836 步 / 173 轮的超大会话（默认只渲染前 400 条 + 「显示更多」）、离线单文件在新窗口可展开、WorkBuddy AI 会话（710 步）可正常打开。
 
 ![大记录](docs/screenshots/big.png)
 
@@ -206,7 +220,7 @@ npm test        # 内部是 node --test：core + WorkBuddy adapter 的单元测�
 
 ## 路线图
 
-- [ ] Claude Code / Codex / OpenCode 适配器
+- [ ] Claude Code / Codex / OpenCode 适配器（OpenCode 本机暂无会话，待有记录后接）
 - [ ] 文件与校验值：真实 SHA-256（对仍存在的小文件）
 - [ ] 视频 / 帧序列类记录的预览（现在只显示路径）
 - [ ] 命令输出的多语言译文切换（参考工具的 EN/中文「执行输出 · 译文」）

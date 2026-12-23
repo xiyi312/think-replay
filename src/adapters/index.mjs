@@ -10,7 +10,7 @@
 //   readSession(meta): RawEvent[]      RawEvent 见 src/core/build.js 顶部注释
 //   watchKey?(meta): string            实时跟随时的文件路径（缺省用 meta.file）
 
-import workbuddy from './workbuddy.mjs';
+import workbuddy, { workbuddyAI } from './workbuddy.mjs';
 
 const registry = new Map();
 
@@ -43,3 +43,4 @@ export function adapterAvailable(adapter) {
 
 // —— 内置适配器 ——
 registerAdapter(workbuddy);
+registerAdapter(workbuddyAI); // WorkBuddy AI（~/.workbuddy-ai/projects，记录格式与 WorkBuddy 相同）

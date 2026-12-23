@@ -31,6 +31,10 @@
       homeH1: '全部会话',
       homeH1Em: '执行记录',
       homeSub: '本机找到 {n} 个会话 · 来自 {agents} · 点任意一个，查看它的逐条执行记录',
+      agentLabel: 'Agent',
+      agentAll: '全部',
+      homeRailNote: '按 Agent 筛选会话；只读本机数据，不会上传。',
+      homeEmptyAgent: '这个 Agent 还没有会话。',
       homeEmpty: '还没有找到任何会话。先跑一个 WorkBuddy 会话，再点右上角「刷新」。',
       homeRefresh: '刷新',
       homeSearchPh: '筛选 标题 / 工作区 / 模型…',
@@ -163,6 +167,10 @@
       homeH1: 'All sessions',
       homeH1Em: 'execution records',
       homeSub: '{n} sessions on this machine · from {agents} · pick one to read its record entry by entry',
+      agentLabel: 'Agents',
+      agentAll: 'All',
+      homeRailNote: 'Filter sessions by agent. Local only — nothing leaves this machine.',
+      homeEmptyAgent: 'No sessions for this agent yet.',
       homeEmpty: 'No sessions found. Run a WorkBuddy session first, then click Refresh.',
       homeRefresh: 'Refresh',
       homeSearchPh: 'Filter title / workspace / model…',
@@ -336,7 +344,7 @@
     const head = Math.ceil(n * 0.34);
     return p.slice(0, head) + '…' + p.slice(-(n - head - 1));
   };
-  const agentName = (src) => ({ workbuddy: 'WorkBuddy', 'claude-code': 'Claude Code', codex: 'Codex' }[src] || src || 'Agent');
+  const agentName = (src) => ({ workbuddy: 'WorkBuddy', 'workbuddy-ai': 'WorkBuddy AI', 'claude-code': 'Claude Code', codex: 'Codex' }[src] || src || 'Agent');
   const letterFor = (i) => (i < 26 ? String.fromCharCode(65 + i) : 'G' + (i + 1));
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -369,6 +377,8 @@
     trace: null,
     model: null,
     sessions: [],
+    adapters: [],
+    agentFilter: 'all',
     homeQuery: '',
     // 记录页
     viewMode: 'list', // list | tech | files
@@ -957,24 +967,64 @@
     );
   }
 
+  /** 本机可用的 Agent（来自 /api/adapters）+ 会话里出现过的 source，带各自会话数 */
+  function agentList() {
+    const map = new Map();
+    for (const a of state.adapters || []) {
+      if (a.available === false) continue;
+      map.set(a.id, { id: a.id, name: a.name || agentName(a.id), count: 0 });
+    }
+    for (const s of state.sessions) {
+      const k = s.source || 'unknown';
+      if (!map.has(k)) map.set(k, { id: k, name: s.agent || agentName(k), count: 0 });
+      map.get(k).count++;
+    }
+    return Array.from(map.values()).sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)));
+  }
+
   function filterSessions() {
+    let list = state.sessions;
+    if (state.agentFilter !== 'all') list = list.filter((s) => (s.source || 'unknown') === state.agentFilter);
     const q = state.homeQuery.trim().toLowerCase();
-    if (!q) return state.sessions;
-    return state.sessions.filter((s) => [s.title, s.cwd, s.model, s.agent, s.id].some((x) => String(x || '').toLowerCase().indexOf(q) > -1));
+    if (!q) return list;
+    return list.filter((s) => [s.title, s.cwd, s.model, s.agent, s.id].some((x) => String(x || '').toLowerCase().indexOf(q) > -1));
+  }
+
+  function homeRailHtml() {
+    const agents = agentList();
+    let h = '<aside class="rail home-rail"><div class="rail-h">' + t('agentLabel') + '</div>';
+    h +=
+      '<button class="rail-item' + (state.agentFilter === 'all' ? ' active' : '') + '" data-agent="all">' +
+      '<span class="rail-badge all">' + t('railAllBadge') + '</span>' +
+      '<span class="rail-name">' + t('agentAll') + '</span><i>' + state.sessions.length + '</i></button>';
+    for (const a of agents) {
+      const badge = a.id === 'workbuddy-ai' ? 'AI' : (String(a.name || 'A').replace(/[^A-Za-z]/g, '').slice(0, 1) || 'A').toUpperCase();
+      h +=
+        '<button class="rail-item' + (state.agentFilter === a.id ? ' active' : '') + '" data-agent="' + esc(a.id) + '">' +
+        '<span class="rail-badge' + (badge.length > 1 ? ' wide' : '') + '">' + esc(badge) + '</span>' +
+        '<span class="rail-name">' + esc(a.name) + '</span><i>' + a.count + '</i></button>';
+    }
+    h += '<div class="rail-sep"></div><p class="rail-note">' + t('homeRailNote') + '</p></aside>';
+    return h;
+  }
+
+  function homeEmptyHtml() {
+    const cur = state.agentFilter !== 'all' ? agentList().find((a) => a.id === state.agentFilter) : null;
+    return '<div class="empty">' + (cur ? t('homeEmptyAgent') : t('homeEmpty')) + '</div>';
   }
 
   function renderHome() {
     if (OFFLINE) return;
     const list = filterSessions();
-    const agents = Array.from(new Set(state.sessions.map((s) => s.agent).filter(Boolean)));
-    const body = list.length
-      ? '<div class="s-grid" id="s-grid">' + list.map(sessionCardHtml).join('') + '</div>'
-      : '<div class="empty">' + t('homeEmpty') + '</div>';
+    const agents = agentList();
+    if (state.agentFilter !== 'all' && !agents.some((a) => a.id === state.agentFilter)) state.agentFilter = 'all';
+    const agentNames = agents.map((a) => a.name).join(' / ') || '—';
+    const body = list.length ? '<div class="s-grid" id="s-grid">' + list.map(sessionCardHtml).join('') + '</div>' : homeEmptyHtml();
     app.innerHTML =
       topbarHtml('home') +
       '<main class="home">' +
       '  <section class="home-hero">' +
-      '    <div class="hero-crumb">' + t('homeSub', { n: state.sessions.length, agents: agents.join(' / ') || '—' }) + '</div>' +
+      '    <div class="hero-crumb">' + t('homeSub', { n: state.sessions.length, agents: agentNames }) + '</div>' +
       '    <h1 class="hero-title"><span>' + t('homeH1') + '</span> <em>' + t('homeH1Em') + '</em></h1>' +
       '    <div class="home-tools">' +
       '      <div class="searchbox"><span class="sb-ico">' + SVG.search + '</span>' +
@@ -983,23 +1033,30 @@
       '      <button class="btn" id="btn-home-refresh">' + t('homeRefresh') + '</button>' +
       '    </div>' +
       '  </section>' +
-      body +
+      '  <div class="layout home-layout">' +
+           homeRailHtml() +
+      '    <section class="home-main" id="home-main">' + body + '</section>' +
+      '  </div>' +
       '</main>';
     document.title = t('docTitleHome');
   }
 
   function renderSessionGrid() {
-    const grid = $('#s-grid');
+    const wrap = document.getElementById('home-main');
     const list = filterSessions();
-    if (grid) grid.outerHTML = list.length ? '<div class="s-grid" id="s-grid">' + list.map(sessionCardHtml).join('') + '</div>' : '<div class="empty">' + t('homeEmpty') + '</div>';
+    if (wrap) wrap.innerHTML = list.length ? '<div class="s-grid" id="s-grid">' + list.map(sessionCardHtml).join('') + '</div>' : homeEmptyHtml();
   }
 
   async function loadHome() {
     if (OFFLINE) return;
     try {
-      const res = await fetch('/api/sessions', { cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      state.sessions = (await res.json()).sessions || [];
+      const [sRes, aRes] = await Promise.all([
+        fetch('/api/sessions', { cache: 'no-store' }),
+        fetch('/api/adapters', { cache: 'no-store' }).catch(() => null),
+      ]);
+      if (!sRes.ok) throw new Error('HTTP ' + sRes.status);
+      state.sessions = (await sRes.json()).sessions || [];
+      state.adapters = aRes && aRes.ok ? (await aRes.json()).adapters || [] : [];
     } catch (e) {
       state.sessions = [];
     }
@@ -1031,7 +1088,8 @@
     return (
       '<section class="hero">' +
       '  <div class="hero-main">' +
-      '    <div class="crumb"><span class="crumb-ico">' + SVG.clock + '</span>' + esc(fmtDateDot(s.startedAt)) + ' <span class="slash">/</span> ' + t('crumbBack') + ' ' + live + '</div>' +
+      '    <div class="crumb"><span class="crumb-ico">' + SVG.clock + '</span>' + esc(fmtDateDot(s.startedAt)) + ' <span class="slash">/</span> ' + t('crumbBack') +
+        ' <span class="agent-pill">' + esc(agentName(s.source)) + '</span> ' + live + '</div>' +
       '    <h1 class="hero-title"><span>' + esc(s.title) + '</span> <em>' + t('recordSuffix') + '</em></h1>' +
       '    <p class="hero-desc">' + esc(desc) + '</p>' +
       '    <div class="hero-links">' +
@@ -1955,6 +2013,12 @@
       // 首页
       if (hit('#btn-home-refresh')) {
         loadHome();
+        return;
+      }
+      const ag = hit('[data-agent]');
+      if (ag) {
+        state.agentFilter = ag.dataset.agent;
+        renderHome();
         return;
       }
       const sc = hit('.s-card');

@@ -103,6 +103,8 @@ button { cursor: pointer; }
 .hero-title em { font-style: normal; color: var(--blue); font-weight: 800; margin-left: 4px; }
 .hero-desc { margin: 0 0 12px; font-size: 13.5px; line-height: 1.78; color: #4f5d73; }
 .home-tools { display: flex; align-items: center; gap: 10px; margin-top: 16px; max-width: 560px; }
+.home-layout { margin-top: 4px; }
+.home-main { min-width: 0; }
 
 .searchbox { flex: 1; display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px 0 12px; height: 40px; min-width: 0; transition: border-color 0.15s, box-shadow 0.15s; }
 .searchbox:focus-within { border-color: #9cc0fb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); }
@@ -143,6 +145,7 @@ button { cursor: pointer; }
 .crumb-ico { color: #7f8ca1; display: grid; margin-right: 2px; }
 .crumb-ico svg { width: 13px; height: 13px; display: block; }
 .crumb .slash { color: #c2cad6; margin: 0 2px; }
+.agent-pill { display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; color: var(--blue); background: var(--blue-soft); border-radius: 99px; padding: 1px 8px; white-space: nowrap; line-height: 1.7; }
 .live-pill { display: inline-flex; align-items: center; margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--blue); background: var(--blue-soft); border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
 .live-pill:empty { display: none; }
 .hero-title { margin: 0 0 10px; font-size: 36px; line-height: 1.2; font-weight: 800; letter-spacing: 0.01em; color: #0b1220; word-break: break-word; }
@@ -173,6 +176,7 @@ button { cursor: pointer; }
 .rail-badge { width: 20px; height: 20px; border-radius: 5px; background: #e9eef6; color: #64748b; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; flex: none; }
 .rail-item.active .rail-badge { background: var(--blue); color: #fff; }
 .rail-badge.all { font-size: 10px; }
+.rail-badge.wide { font-size: 8.5px; letter-spacing: 0; font-weight: 800; }
 .rail-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rail-item i { font-style: normal; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; flex: none; }
 .rail-item.active i { color: var(--blue); }
