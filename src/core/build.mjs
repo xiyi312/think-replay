@@ -1,7 +1,7 @@
 // 核心：把「适配器产出的归一事件流」构建成统一的 Trace 模型。
 // 这里不出现任何平台的字段名 —— 换 Agent 只需要换 adapter，本文件不动。
 
-import { splitUserText, clipText, oneLine } from './text.js';
+import { splitUserText, clipText, oneLine } from './text.mjs';
 
 export const TRACE_VERSION = 1;
 

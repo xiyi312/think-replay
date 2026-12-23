@@ -1,13 +1,13 @@
 # 写一个 Agent 适配器
 
 think-replay 的插拔点在 **adapter 层**：adapter 只负责把某个 Agent 的原生记录翻译成统一事件（RawEvent）；
-轮次切分、工具结果配对、回放轴、统计全部在 `src/core/build.js`，界面只消费 `Trace`。
+轮次切分、工具结果配对、回放轴、统计全部在 `src/core/build.mjs`，界面只消费 `Trace`。
 所以接一个新 Agent = 新增一个文件 + 注册一行，**core / server / 页面都不用动**。
 
 ## 适配器接口
 
 ```js
-// src/adapters/my-agent.js
+// src/adapters/my-agent.mjs
 export default {
   id: 'my-agent',        // 小写短横线；同时是 session.id 前缀和 Trace.source
   name: 'My Agent',      // 首页 / 信息条里显示的名字
@@ -57,16 +57,16 @@ core 自动完成：按 `at` 稳定排序 → 遇 `user` 开新轮 → 按 `call
 
 ## 落地 4 步
 
-1. 新建 `src/adapters/my-agent.js`（见下方模板）
-2. 在 `src/adapters/index.js` 注册：
+1. 新建 `src/adapters/my-agent.mjs`（见下方模板）
+2. 在 `src/adapters/index.mjs` 注册：
 
    ```js
-   import myAgent from './my-agent.js';
+   import myAgent from './my-agent.mjs';
    // 文件末尾的注册区加一行：
    registerAdapter(myAgent);
    ```
 
-3. 加 fixture 单测（照 `test/trace.test.js`：用环境变量覆盖数据目录，放一份合成 JSONL 到 `test/fixtures/`）
+3. 加 fixture 单测（照 `test/trace.test.mjs`：用环境变量覆盖数据目录，放一份合成 JSONL 到 `test/fixtures/`）
 4. `npm test` → `npm start` 打开页面确认
 
 ## 最小模板
@@ -130,7 +130,7 @@ export default {
 
 ## 对照：常见 Agent 的记录长什么样
 
-### WorkBuddy（已内置，见 `src/adapters/workbuddy.js`）
+### WorkBuddy（已内置，见 `src/adapters/workbuddy.mjs`）
 
 `~/.workbuddy/projects/<工作区>/<会话id>.jsonl`，每行一个 JSON 对象：
 
@@ -169,15 +169,15 @@ export default {
 
 ## 测试怎么写
 
-参照 `test/trace.test.js`：
+参照 `test/trace.test.mjs`：
 
 ```js
 process.env.THINK_REPLAY_MYAGENT_DIR = path.join(here, 'fixtures', 'myagent');
 
 const { test } = await import('node:test');
 const assert = (await import('node:assert/strict')).default;
-const myAgent = (await import('../src/adapters/my-agent.js')).default;
-const { buildTrace } = await import('../src/core/build.js');
+const myAgent = (await import('../src/adapters/my-agent.mjs')).default;
+const { buildTrace } = await import('../src/core/build.mjs');
 
 test('my-agent 映射', () => {
   const meta = myAgent.listSessions()[0];

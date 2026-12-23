@@ -15,6 +15,8 @@
 
 要求：Node.js ≥ 18，**零依赖**。
 
+> 启动器 `bin/think-replay.js` 是兼容老版本的 CommonJS：就算你终端里的 `node` 偏旧（比如 v10），它也会自动在本机找一个 ≥ 18 的 node 来跑；找不到才会报错提示。也可以用环境变量 `THINK_REPLAY_NODE` 指定要用的 node。
+
 ```bash
 git clone <repo-url> think-replay && cd think-replay
 node bin/think-replay.js serve          # 默认 http://127.0.0.1:5177，自动打开浏览器
@@ -69,7 +71,7 @@ WorkBuddy 把每个会话追加写到一个 JSONL 文件：
 ~/.workbuddy/projects/<工作区转义名>/<会话id>.jsonl      每行一条 JSON 记录
 ```
 
-`src/adapters/workbuddy.js` 的映射：
+`src/adapters/workbuddy.mjs` 的映射：
 
 | 原生记录 | 归一事件 | 进入 Trace 后 |
 | --- | --- | --- |
@@ -87,35 +89,36 @@ WorkBuddy 把每个会话追加写到一个 JSONL 文件：
 ~/.workbuddy/projects/**/*.jsonl            （别的 Agent 的原生记录）
               │  adapter.readSession()
               ▼
-src/adapters/workbuddy.js  ──►  RawEvent[]  （六种归一事件，唯一的适配契约）
+src/adapters/workbuddy.mjs  ──►  RawEvent[]  （六种归一事件，唯一的适配契约）
               │
               ▼
-src/core/build.js   buildTrace()  ──►  Trace { session, turns[], steps[] }
+src/core/build.mjs   buildTrace()  ──►  Trace { session, turns[], steps[] }
               │                         轮次 / 工具配对 / 回放轴 / 统计 都在这层（与平台无关）
               ▼
-src/server/server.js  ──►  /api/sessions · /api/trace/:id · /api/watch/:id (SSE) · /api/export/:id
+src/server/server.mjs  ──►  /api/sessions · /api/trace/:id · /api/watch/:id (SSE) · /api/export/:id
               │
               ▼
 src/web/  （index.html + styles.css + app.js，纯静态、无构建、无外链资源）
 ```
 
 ```
+bin/
+  think-replay.js  启动器（CommonJS，兼容老 node）：挑一个 ≥ 18 的 node 去跑 think-replay.mjs
+  think-replay.mjs CLI 本体：serve / list / export / adapters
 src/
   core/
-    build.js       统一 Trace 模型：轮次切分、工具配对、回放轴压缩、统计   ← 唯一的数据契约
-    text.js        拆分 <user_query> / 折叠系统注入、截断工具
+    build.mjs      统一 Trace 模型：轮次切分、工具配对、回放轴压缩、统计   ← 唯一的数据契约
+    text.mjs       拆分 <user_query> / 折叠系统注入、截断工具
   adapters/
-    index.js       适配器注册表（registerAdapter / getAdapter / listAdapters）
-    workbuddy.js   WorkBuddy 适配器（内置，已实测）
+    index.mjs      适配器注册表（registerAdapter / getAdapter / listAdapters）
+    workbuddy.mjs  WorkBuddy 适配器（内置，已实测）
   server/
-    server.js      本地 HTTP 服务 + SSE 实时跟随 + 静态页
-    export.js      离线单文件 HTML：内联 CSS / JS / Trace 数据
+    server.mjs     本地 HTTP 服务 + SSE 实时跟随 + 静态页
+    export.mjs     离线单文件 HTML：内联 CSS / JS / Trace 数据
   web/
-    index.html · styles.css · app.js
-bin/
-  think-replay.js  CLI：serve / list / export / adapters
+    index.html · styles.css · app.js   （浏览器侧 classic script，保持不变）
 test/
-  trace.test.js    node:test（core + WorkBuddy adapter，合成 fixture）
+  trace.test.mjs   node:test（core + WorkBuddy adapter，合成 fixture）
 ```
 
 ### 统一模型（Trace）
@@ -138,12 +141,12 @@ Step    { index, n, turnIndex, kind: 'thinking' | 'tool' | 'reply' | 'note',
 
 内置适配器：**WorkBuddy**（`workbuddy`）。Claude Code、Codex、OpenCode 等欢迎按同样的契约加，见 **[docs/adapters.md](docs/adapters.md)**（含接口说明、最小模板、常见 Agent 记录对照与坑）。
 
-要点：新建 `src/adapters/<agent>.js`，导出符合契约的对象，在 `src/adapters/index.js` 末尾 `registerAdapter(...)` 一行即可 —— core、server、界面全都不用改。
+要点：新建 `src/adapters/<agent>.mjs`，导出符合契约的对象，在 `src/adapters/index.mjs` 末尾 `registerAdapter(...)` 一行即可 —— core、server、界面全都不用改。
 
 ## 开发 / 测试
 
 ```bash
-npm test        # node --test：core + WorkBuddy adapter 的单元测试
+npm test        # 内部是 node --test：core + WorkBuddy adapter 的单元测试
 ```
 
 - 测试用合成 fixture（`test/fixtures/`），不包含任何真实用户会话数据，不依赖网络。

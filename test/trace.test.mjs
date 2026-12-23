@@ -8,9 +8,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_ROOT = path.join(here, 'fixtures', 'workbuddy');
 process.env.THINK_REPLAY_WORKBUDDY_DIR = FIXTURE_ROOT;
 
-const wb = await import('../src/adapters/workbuddy.js');
-const { buildTrace } = await import('../src/core/build.js');
-const { splitUserText } = await import('../src/core/text.js');
+const wb = await import('../src/adapters/workbuddy.mjs');
+const { buildTrace } = await import('../src/core/build.mjs');
+const { splitUserText } = await import('../src/core/text.mjs');
 
 test('splitUserText: 拆分 <user_query> 与系统注入', () => {
   const r = splitUserText(

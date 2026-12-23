@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { splitUserText, oneLine } from '../core/text.js';
+import { splitUserText, oneLine } from '../core/text.mjs';
 
 export const id = 'workbuddy';
 export const name = 'WorkBuddy';

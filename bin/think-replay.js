@@ -1,246 +1,150 @@
 #!/usr/bin/env node
-// think-replay —— 把 AI Agent 的思考过程变成可回放的网页
-import process from 'node:process';
-import fs from 'node:fs';
-import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { startServer, RUNNING_WINDOW_MS } from '../src/server/server.js';
-import { listAdapters, adapterAvailable } from '../src/adapters/index.js';
-import { renderOfflineHtml } from '../src/server/export.js';
-import { buildTrace } from '../src/core/build.js';
+/*
+ * think-replay 启动器（CommonJS，语法兼容到 Node 10）。
+ *
+ * 为什么需要它：Windows 上不少人 PATH 里排在前面的 node 是老版本（比如 v10），
+ * 直接执行 ESM 入口会抛出 "SyntaxError: Unexpected identifier"。
+ * 这里先看当前 node 够不够新（>= 18）：
+ *   - 够新：直接用它运行真正的入口 bin/think-replay.mjs
+ *   - 太老：在本机找一个 >= 18 的 node（环境变量 THINK_REPLAY_NODE、PATH、常见安装位置），
+ *           用它来运行入口；找不到才给出清楚的中文提示
+ */
+'use strict';
 
-const VERSION = '0.1.0';
-const HELP = `
-think-replay v${VERSION} —— 把 AI Agent 的思考过程变成可回放的网页
+var fs = require('fs');
+var path = require('path');
+var cp = require('child_process');
 
-用法
-  think-replay [serve] [--port 5177] [--host 127.0.0.1] [--no-open]
-      启动本地回放服务（默认命令），浏览器打开 http://127.0.0.1:5177
-  think-replay list [--json]
-      列出本机找到的所有 Agent 会话
-  think-replay export <会话id | id 片段 | 标题片段> [--out 文件.html]
-      把某个会话导出为单个离线 HTML 文件
-  think-replay adapters
-      查看已注册的 Agent 适配器
-  think-replay --help | --version
+var MIN_MAJOR = 18;
+var IS_WIN = process.platform === 'win32';
+var ROOT = path.resolve(__dirname, '..');
+var ENTRY = path.join(ROOT, 'bin', 'think-replay.mjs');
 
-环境变量
-  THINK_REPLAY_WORKBUDDY_DIR   覆盖 WorkBuddy 会话目录（默认 ~/.workbuddy/projects）
-`;
-
-function getFlags(args) {
-  const flags = {};
-  const positional = [];
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a.startsWith('--')) {
-      const eq = a.indexOf('=');
-      if (eq > -1) flags[a.slice(2, eq)] = a.slice(eq + 1);
-      else if (i + 1 < args.length && !args[i + 1].startsWith('--')) flags[a.slice(2)] = args[++i];
-      else flags[a.slice(2)] = true;
-    } else {
-      positional.push(a);
-    }
-  }
-  return { flags, positional };
+function majorOf(ver) {
+  var m = /^v?(\d+)/.exec(String(ver || '').trim());
+  return m ? parseInt(m[1], 10) : 0;
 }
 
-function fmtDateTime(ms) {
-  const d = new Date(ms);
-  if (Number.isNaN(d.getTime())) return '-';
-  const p = (n) => String(n).padStart(2, '0');
-  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-function collectAll() {
-  const out = [];
-  for (const adapter of listAdapters()) {
-    if (!adapterAvailable(adapter)) continue;
-    let list = [];
-    try {
-      list = adapter.listSessions() || [];
-    } catch (err) {
-      console.error(`[warn] adapter ${adapter.id}: ${err.message}`);
-    }
-    for (const meta of list) out.push({ adapter, meta });
-  }
-  out.sort((a, b) => (b.meta.updatedAt || 0) - (a.meta.updatedAt || 0));
-  return out;
-}
-
-function describeAdapters() {
-  const lines = [];
-  for (const a of listAdapters()) {
-    const ok = adapterAvailable(a);
-    let n = 0;
-    if (ok) {
-      try {
-        n = (a.listSessions() || []).length;
-      } catch {
-        n = 0;
-      }
-    }
-    lines.push({ id: a.id, name: a.name || a.id, available: ok, sessions: n });
-  }
-  return lines;
-}
-
-function openBrowser(url) {
+function nodeVersion(exe) {
   try {
-    const opts = { stdio: 'ignore', detached: true, windowsHide: true };
-    if (process.platform === 'win32') {
-      spawn('cmd', ['/c', 'start', '', url], opts).unref();
-    } else if (process.platform === 'darwin') {
-      spawn('open', [url], opts).unref();
-    } else {
-      spawn('xdg-open', [url], opts).unref();
+    var r = cp.spawnSync(exe, ['-v'], { encoding: 'utf8', timeout: 4000, windowsHide: true });
+    if (r.error || r.status !== 0) return '';
+    return String(r.stdout || r.stderr || '').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
+function pathDirs() {
+  var keys = Object.keys(process.env).filter(function (k) {
+    return k.toLowerCase() === 'path';
+  });
+  var raw = (keys.length && process.env[keys[0]]) || '';
+  return raw
+    .split(IS_WIN ? ';' : ':')
+    .map(function (s) {
+      return s.replace(/^"|"$/g, '').trim();
+    })
+    .filter(Boolean);
+}
+
+function candList() {
+  var list = [];
+  function add(p) {
+    if (p) list.push(path.resolve(String(p).replace(/^"|"$/g, '')));
+  }
+
+  if (process.env.THINK_REPLAY_NODE) add(process.env.THINK_REPLAY_NODE);
+
+  // PATH 里所有叫 node 的可执行文件（跳过当前这个）
+  var names = IS_WIN ? ['node.exe'] : ['node'];
+  pathDirs().forEach(function (d) {
+    names.forEach(function (n) {
+      add(path.join(d, n));
+    });
+  });
+
+  if (IS_WIN) {
+    if (process.env.NVM_SYMLINK) add(path.join(process.env.NVM_SYMLINK, 'node.exe'));
+    if (process.env.NVM_HOME) add(path.join(process.env.NVM_HOME, 'node.exe'));
+    if (process.env.LOCALAPPDATA) add(path.join(process.env.LOCALAPPDATA, 'Programs', 'nodejs', 'node.exe'));
+    if (process.env.ProgramFiles) add(path.join(process.env.ProgramFiles, 'nodejs', 'node.exe'));
+  } else {
+    add('/usr/local/bin/node');
+    add('/opt/homebrew/bin/node');
+    add('/usr/bin/node');
+    var home = process.env.HOME || '';
+    if (home) {
+      ['~/.volta/bin/node', '~/.fnm/aliases/default/bin/node', '~/.asdf/shims/node', '~/.local/bin/node'].forEach(function (p) {
+        add(p.replace(/^~/, home));
+      });
+      try {
+        var nvm = path.join(home, '.nvm', 'versions', 'node');
+        fs.readdirSync(nvm).forEach(function (v) {
+          add(path.join(nvm, v, 'bin', 'node'));
+        });
+      } catch (e) {}
     }
-  } catch {
-    // 打不开就让用户自己点链接
   }
-}
 
-async function cmdServe(flags) {
-  if (flags.help) {
-    console.log(HELP);
-    return;
-  }
-  const port = Number(flags.port) || 5177;
-  const host = flags.host || '127.0.0.1';
-  const { server, url, port: actual } = await startServer({ port, host });
-
-  const adapters = describeAdapters();
-  const total = adapters.reduce((n, a) => n + a.sessions, 0);
-  const sources = adapters
-    .filter((a) => a.available)
-    .map((a) => `${a.name} ${a.sessions}`)
-    .join(' · ');
-
-  console.log('');
-  console.log(`  思考回放 · think-replay v${VERSION}`);
-  console.log(`  ─────────────────────────────────────────────`);
-  console.log(`  本地地址   ${url}`);
-  console.log(`  数据源     ${sources || '未发现可用的 Agent 数据（先跑一个会话再来）'}`);
-  console.log(`  会话总数   ${total}`);
-  console.log(`  仅监听本机，数据不出本机。Ctrl+C 停止`);
-  console.log('');
-
-  if (!flags['no-open']) openBrowser(url);
-
-  const shutdown = () => {
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 500).unref();
-  };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
-
-  // 保持进程存活
-  await new Promise(() => {});
-}
-
-function cmdList(flags) {
-  const all = collectAll();
-  if (flags.json) {
-    console.log(JSON.stringify(all.map(({ adapter, meta }) => ({
-      ...meta,
-      agent: adapter.name || adapter.id,
-      running: Date.now() - (meta.updatedAt || 0) < RUNNING_WINDOW_MS,
-    })), null, 2));
-    return;
-  }
-  if (!all.length) {
-    console.log('没有找到任何会话。');
-    for (const a of describeAdapters()) {
-      console.log(`  ${a.available ? '✓' : '✗'} ${a.name} (${a.id})  ${a.available ? a.sessions + ' 个会话' : '未检测到数据目录'}`);
+  // 去重、排除自己、只留存在的文件
+  var seen = {};
+  var self = String(process.execPath || '').toLowerCase();
+  return list.filter(function (p) {
+    var k = IS_WIN ? p.toLowerCase() : p;
+    if (seen[k]) return false;
+    seen[k] = true;
+    if (k === self) return false;
+    try {
+      return fs.statSync(p).isFile();
+    } catch (e) {
+      return false;
     }
-    return;
-  }
-  for (const { adapter, meta } of all) {
-    const running = Date.now() - (meta.updatedAt || 0) < RUNNING_WINDOW_MS ? ' ● 进行中' : '';
-    const c = meta.counts || {};
-    console.log(`${meta.title}${running}`);
-    console.log(`  ${meta.id}`);
-    console.log(`  ${adapter.name || adapter.id} · ${meta.model || '-'} · ${c.turns || 0} 轮 ${c.steps || 0} 步（思考 ${c.thinking || 0} · 工具 ${c.tools || 0}）· ${fmtDateTime(meta.updatedAt)}`);
-    if (meta.cwd) console.log(`  ${meta.cwd}`);
-    console.log('');
-  }
+  });
 }
 
-function cmdExport(positional, flags) {
-  const q = positional[0];
-  if (!q) {
-    console.error('用法: think-replay export <会话id | id 片段 | 标题片段> [--out 文件.html]');
-    process.exitCode = 1;
-    return;
+function findModernNode() {
+  var cands = candList();
+  for (var i = 0; i < cands.length; i++) {
+    var v = nodeVersion(cands[i]);
+    if (majorOf(v) >= MIN_MAJOR) return { exe: cands[i], version: v };
   }
-  const all = collectAll();
-  const matches = all.filter(
-    ({ meta }) => meta.id === q || meta.id.endsWith(q) || String(meta.title || '').includes(q)
+  return null;
+}
+
+function fail() {
+  process.stderr.write(
+    '\nthink-replay 需要 Node.js ' + MIN_MAJOR + ' 或更高版本\n' +
+      '  当前 node：' + process.version + '    ' + process.execPath + '\n' +
+      '  已在本机查找其它 node，没有找到满足要求的版本。\n\n' +
+      '可以这样解决：\n' +
+      '  1) 安装 Node.js 20 / 22：https://nodejs.org/\n' +
+      '  2) 或设置环境变量 THINK_REPLAY_NODE 指向已有的新版 node 可执行文件\n' +
+      '  3) 若本机已经装过新版，把它的目录放到 PATH 更靠前的位置即可被自动发现\n\n'
   );
-  if (!matches.length) {
-    console.error(`未找到匹配的会话：${q}`);
-    process.exitCode = 1;
-    return;
-  }
-  if (matches.length > 1) {
-    console.error(`匹配到多个会话，请给出更精确的 id：`);
-    for (const { meta } of matches) console.error(`  ${meta.id}  ${meta.title}`);
-    process.exitCode = 1;
-    return;
-  }
-  const { adapter, meta } = matches[0];
-  const events = adapter.readSession(meta) || [];
-  const trace = buildTrace({ session: meta, events, source: adapter.id });
-  const html = renderOfflineHtml(trace);
-  const suffix = String(meta.id).replace(/[^a-zA-Z0-9_-]+/g, '-').slice(-28);
-  const out = path.resolve(flags.out || `think-replay-${suffix}.html`);
-  fs.writeFileSync(out, html, 'utf8');
-  console.log(`已导出离线回放：${out}`);
-  console.log(`  会话：${meta.title}（${trace.session.counts.turns} 轮 · ${trace.session.counts.steps} 步）`);
-  console.log(`  大小：${(Buffer.byteLength(html) / 1024).toFixed(0)} KB —— 单文件，断网可用`);
+  process.exit(1);
 }
 
-async function main() {
-  const argv = process.argv.slice(2);
-  const first = argv[0];
-  const cmd = !first || first.startsWith('-') ? 'serve' : first;
-  const rest = cmd === 'serve' && (!first || first.startsWith('-')) ? argv : argv.slice(1);
-  const { flags, positional } = getFlags(rest);
-
-  if (flags.version || cmd === 'version') {
-    console.log(VERSION);
-    return;
+function run(nodeExe) {
+  var args = process.argv.slice(2);
+  var r;
+  if (args[0] === 'test') {
+    // 内部用：让 npm test 在老 node 下也能跑起来
+    r = cp.spawnSync(nodeExe, ['--test'], { cwd: ROOT, stdio: 'inherit' });
+  } else {
+    r = cp.spawnSync(nodeExe, [ENTRY].concat(args), { cwd: process.cwd(), stdio: 'inherit' });
   }
-  if (flags.help || cmd === 'help' || cmd === '--help' || cmd === '-h') {
-    console.log(HELP);
-    return;
+  if (r.error) {
+    process.stderr.write('启动失败：' + (r.error.message || r.error) + '\n');
+    process.exit(1);
   }
-
-  switch (cmd) {
-    case 'serve':
-      await cmdServe(flags);
-      break;
-    case 'list':
-      cmdList(flags);
-      break;
-    case 'export':
-      cmdExport(positional, flags);
-      break;
-    case 'adapters': {
-      const rows = describeAdapters();
-      for (const a of rows) {
-        console.log(`${a.available ? '✓' : '✗'} ${a.name} (${a.id})  ${a.available ? `${a.sessions} 个会话` : '未检测到数据目录'}`);
-      }
-      break;
-    }
-    default:
-      console.error(`未知命令：${cmd}\n`);
-      console.log(HELP);
-      process.exitCode = 1;
-  }
+  process.exit(typeof r.status === 'number' ? r.status : r.signal ? 1 : 0);
 }
 
-main().catch((err) => {
-  console.error(err && err.stack ? err.stack : String(err));
-  process.exitCode = 1;
-});
+if (majorOf(process.versions.node) >= MIN_MAJOR) {
+  run(process.execPath);
+} else {
+  var modern = findModernNode();
+  if (!modern) fail();
+  run(modern.exe);
+}

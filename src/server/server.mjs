@@ -5,9 +5,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listAdapters, adapterAvailable } from '../adapters/index.js';
-import { buildTrace } from '../core/build.js';
-import { renderOfflineHtml } from './export.js';
+import { listAdapters, adapterAvailable } from '../adapters/index.mjs';
+import { buildTrace } from '../core/build.mjs';
+import { renderOfflineHtml } from './export.mjs';
 
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
 
