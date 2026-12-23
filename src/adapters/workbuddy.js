@@ -1,0 +1,270 @@
+// WorkBuddy 适配器
+// 数据源：~/.workbuddy/projects/<工作区转义名>/<会话id>.jsonl（每行一条 JSON 记录）
+// 职责只有两件事：列出会话（listSessions）* 读出归一事件（readSession）。
+// 所有轮次/统计/回放轴逻辑都在 core，不在这里。
+
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { splitUserText, oneLine } from '../core/text.js';
+
+export const id = 'workbuddy';
+export const name = 'WorkBuddy';
+
+const DEFAULT_ROOT = path.join(os.homedir(), '.workbuddy', 'projects');
+const metaCache = new Map(); // file -> { key, meta }
+
+export function rootDir() {
+  return process.env.THINK_REPLAY_WORKBUDDY_DIR || DEFAULT_ROOT;
+}
+
+function readFileLines(file) {
+  return fs.readFileSync(file, 'utf8').split(/\r?\n/);
+}
+
+function userText(d) {
+  const c = d.content;
+  if (typeof c === 'string') return c;
+  if (!Array.isArray(c)) return '';
+  return c
+    .filter((p) => p && typeof p.text === 'string')
+    .map((p) => p.text)
+    .join('\n');
+}
+
+function assistantText(d) {
+  const c = d.content;
+  if (typeof c === 'string') return c;
+  if (!Array.isArray(c)) return '';
+  return c
+    .filter((p) => p && typeof p.text === 'string')
+    .map((p) => p.text)
+    .join('\n\n');
+}
+
+function reasoningText(d) {
+  const raw = Array.isArray(d.rawContent) && d.rawContent.length ? d.rawContent : d.content;
+  if (typeof raw === 'string') return raw;
+  if (!Array.isArray(raw)) return '';
+  return raw
+    .map((p) => (typeof p === 'string' ? p : p && (p.text || p.thinking || p.reasoning) ? (p.text || p.thinking || p.reasoning) : ''))
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+function outputText(o) {
+  if (o == null) return '';
+  if (typeof o === 'string') return o;
+  if (Array.isArray(o)) return o.map(outputText).filter(Boolean).join('\n');
+  if (typeof o === 'object') {
+    if (typeof o.text === 'string') return o.text;
+    try {
+      return JSON.stringify(o);
+    } catch {
+      return String(o);
+    }
+  }
+  return String(o);
+}
+
+function modelOf(d) {
+  const pd = d.providerData || {};
+  return pd.requestModelName || pd.requestModelId || pd.model || '';
+}
+
+/** 扫描单个文件的元信息（带 mtime+size 缓存） */
+function scanMeta(file, stat) {
+  const key = `${stat.mtimeMs}:${stat.size}`;
+  const hit = metaCache.get(file);
+  if (hit && hit.key === key) return hit.meta;
+
+  let title = '';
+  let cwd = '';
+  let model = '';
+  let startedAt = 0;
+  let endedAt = 0;
+  let turns = 0;
+  let thinking = 0;
+  let tools = 0;
+  let replies = 0;
+  let firstQuery = '';
+
+  let lines;
+  try {
+    lines = readFileLines(file);
+  } catch {
+    lines = [];
+  }
+
+  for (const ln of lines) {
+    if (!ln || ln.charCodeAt(0) !== 123 /* { */) continue;
+    let d;
+    try {
+      d = JSON.parse(ln);
+    } catch {
+      continue;
+    }
+    const at = Number(d.timestamp) || 0;
+    if (at) {
+      if (!startedAt || at < startedAt) startedAt = at;
+      if (at > endedAt) endedAt = at;
+    }
+    if (d.cwd && !cwd) cwd = d.cwd;
+    if (!model) model = modelOf(d);
+
+    switch (d.type) {
+      case 'ai-title':
+        if (d.aiTitle) title = String(d.aiTitle);
+        break;
+      case 'reasoning':
+        thinking++;
+        break;
+      case 'function_call':
+        tools++;
+        break;
+      case 'message':
+        if (d.role === 'user') {
+          turns++;
+          if (!firstQuery) firstQuery = splitUserText(userText(d)).query;
+        } else if (d.role === 'assistant') {
+          replies++;
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  const sessionId = path.basename(file, '.jsonl');
+  const meta = {
+    id: `${id}:${sessionId}`,
+    source: id,
+    title: oneLine(title || firstQuery || '未命名会话', 80),
+    model,
+    cwd: cwd || '',
+    file,
+    startedAt: startedAt || Number(stat.birthtimeMs) || Number(stat.mtimeMs) || 0,
+    updatedAt: endedAt || Number(stat.mtimeMs) || 0,
+    counts: {
+      turns,
+      steps: thinking + tools + replies,
+      thinking,
+      tools,
+      replies,
+    },
+  };
+  metaCache.set(file, { key, meta });
+  return meta;
+}
+
+export function available() {
+  try {
+    return fs.statSync(rootDir()).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+export function listSessions() {
+  const root = rootDir();
+  let entries = [];
+  try {
+    entries = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  const files = [];
+  for (const ent of entries) {
+    const full = path.join(root, ent.name);
+    if (ent.isDirectory()) {
+      let inner = [];
+      try {
+        inner = fs.readdirSync(full);
+      } catch {
+        continue;
+      }
+      for (const f of inner) if (f.endsWith('.jsonl')) files.push(path.join(full, f));
+    } else if (ent.isFile() && ent.name.endsWith('.jsonl')) {
+      files.push(full);
+    }
+  }
+
+  const out = [];
+  for (const f of files) {
+    try {
+      const st = fs.statSync(f);
+      out.push(scanMeta(f, st));
+    } catch {
+      // 文件可能在扫描瞬间被删除/占用，跳过
+    }
+  }
+  out.sort((a, b) => b.updatedAt - a.updatedAt);
+  return out;
+}
+
+export function readSession(meta) {
+  const events = [];
+  let lines;
+  try {
+    lines = readFileLines(meta.file);
+  } catch {
+    return events;
+  }
+
+  for (const ln of lines) {
+    if (!ln || ln.charCodeAt(0) !== 123) continue;
+    let d;
+    try {
+      d = JSON.parse(ln);
+    } catch {
+      continue;
+    }
+    const at = Number(d.timestamp) || 0;
+
+    switch (d.type) {
+      case 'message':
+        if (d.role === 'user') {
+          const t = userText(d);
+          if (t.trim()) events.push({ at, kind: 'user', text: t });
+        } else if (d.role === 'assistant') {
+          const t = assistantText(d);
+          if (t.trim()) events.push({ at, kind: 'assistant_text', text: t });
+        }
+        break;
+      case 'reasoning': {
+        const t = reasoningText(d);
+        if (t.trim()) events.push({ at, kind: 'thinking', text: t });
+        break;
+      }
+      case 'function_call':
+        events.push({
+          at,
+          kind: 'tool_call',
+          tool: { callId: d.callId ?? null, name: d.name || 'tool', args: d.arguments },
+        });
+        break;
+      case 'function_call_result':
+        events.push({
+          at,
+          kind: 'tool_result',
+          tool: {
+            callId: d.callId ?? null,
+            name: d.name || 'tool',
+            result: outputText(d.output),
+            status: d.status || '',
+          },
+        });
+        break;
+      default:
+        break; // 快照 / 用量 / 标题等记录不进入回放
+    }
+  }
+  return events;
+}
+
+export function watchKey(meta) {
+  return meta.file;
+}
+
+export default { id, name, available, listSessions, readSession, watchKey };

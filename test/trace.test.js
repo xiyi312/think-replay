@@ -1,0 +1,145 @@
+// 用合成 fixture 跑 core + WorkBuddy adapter 的行为断言
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const FIXTURE_ROOT = path.join(here, 'fixtures', 'workbuddy');
+process.env.THINK_REPLAY_WORKBUDDY_DIR = FIXTURE_ROOT;
+
+const wb = await import('../src/adapters/workbuddy.js');
+const { buildTrace } = await import('../src/core/build.js');
+const { splitUserText } = await import('../src/core/text.js');
+
+test('splitUserText: 拆分 <user_query> 与系统注入', () => {
+  const r = splitUserText(
+    '<system-reminder data-role="user-context">\nhello\n</system-reminder>\n<user_query>真实问题</user_query>'
+  );
+  assert.equal(r.query, '真实问题');
+  assert.ok(r.injected.includes('system-reminder'));
+  assert.ok(r.injectedChars > 0);
+
+  const bare = splitUserText('直接写的消息');
+  assert.equal(bare.query, '直接写的消息');
+  assert.equal(bare.injectedChars, 0);
+});
+
+test('workbuddy.listSessions: 扫描 fixture 目录', () => {
+  assert.equal(wb.available(), true);
+  const list = wb.listSessions();
+  assert.equal(list.length, 1);
+  const m = list[0];
+  assert.equal(m.id, 'workbuddy:11111111-2222-3333-4444-555555555555');
+  assert.equal(m.source, 'workbuddy');
+  assert.equal(m.title, '修复登录 bug');
+  assert.equal(m.cwd, 'C:\\demo\\login-fix');
+  assert.equal(m.counts.turns, 2);
+  assert.equal(m.counts.thinking, 3);
+  assert.equal(m.counts.tools, 3);
+  assert.equal(m.counts.replies, 2);
+  assert.equal(m.startedAt, 1798000000000);
+  assert.equal(m.updatedAt, 1798000110000);
+});
+
+test('workbuddy.readSession + buildTrace: 轮次 / 步骤 / 工具配对 / 回放轴', () => {
+  const meta = wb.listSessions()[0];
+  const events = wb.readSession(meta);
+  const trace = buildTrace({ session: meta, events });
+
+  assert.equal(trace.turns.length, 2);
+  assert.equal(trace.steps.length, 8);
+
+  // 第一轮：用户问题的 query 被拆出来，注入被折叠
+  const t1 = trace.turns[0];
+  assert.equal(t1.user.text, '帮我修一下登录 bug');
+  assert.equal(t1.user.hasInjected, true);
+  assert.ok(t1.user.injectedChars > 0);
+  assert.deepEqual(
+    t1.steps.map((s) => s.kind),
+    ['thinking', 'tool', 'thinking', 'tool', 'reply']
+  );
+
+  // 工具调用与结果配对
+  const read = t1.steps[1];
+  assert.equal(read.tool.name, 'Read');
+  assert.equal(read.tool.status, 'ok');
+  assert.equal(read.tool.durationMs, 2500);
+  assert.equal(read.tool.args.file_path, 'src/login.js');
+  assert.ok(read.tool.resultText.includes('export function login'));
+  assert.equal(read.durationMs, 2500);
+
+  // 第二轮：裸文本用户消息
+  const t2 = trace.turns[1];
+  assert.equal(t2.user.text, '再补一个单测');
+  assert.deepEqual(t2.steps.map((s) => s.kind), ['thinking', 'tool', 'reply']);
+  assert.equal(t2.steps[1].tool.name, 'Bash');
+  assert.equal(t2.steps[1].tool.resultText, '1 passing');
+
+  // 计数
+  assert.deepEqual(trace.session.counts, {
+    steps: 8,
+    thinking: 3,
+    tools: 3,
+    replies: 2,
+    notes: 0,
+    chars: trace.session.counts.chars,
+    turns: 2,
+    users: 2,
+  });
+
+  // 回放轴：严格递增，不重叠
+  let prevEnd = 0;
+  for (const s of trace.steps) {
+    assert.ok(s.rel >= prevEnd, `step ${s.i} rel 应接在上一步之后`);
+    assert.ok(s.dur >= 150 && s.dur <= 12000);
+    prevEnd = s.rel + s.dur;
+  }
+  assert.equal(trace.session.playbackMs, prevEnd);
+  // 89 秒的真实空档被压到 12 秒
+  assert.equal(trace.turns[0].steps[4].dur, 12000);
+  // 真实墙钟时长没有被压缩
+  assert.equal(trace.session.durationMs, 110000);
+  assert.equal(trace.session.startedAt, 1798000000000);
+  assert.equal(trace.session.endedAt, 1798000110000);
+});
+
+test('buildTrace: 孤儿结果 / 未返回调用 / 未知事件 / 无用户开场', () => {
+  const trace = buildTrace({
+    session: { id: 'x:1', source: 'x' },
+    events: [
+      { at: 100, kind: 'thinking', text: '开场先想一下' },
+      { at: 200, kind: 'tool_call', tool: { callId: 'a', name: 'Bash', args: 'not-json' } },
+      { at: 400, kind: 'tool_result', tool: { callId: 'zzz', name: 'Grep', result: '孤儿结果', status: 'completed' } },
+      { at: 500, kind: 'tool_result', tool: { callId: 'a', name: 'Bash', result: 'boom', status: 'error' } },
+      { at: 600, kind: 'mystery', text: '不认识的类型' },
+      { at: 700, kind: 'note', text: '备注' },
+    ],
+  });
+
+  assert.equal(trace.turns.length, 1);
+  assert.equal(trace.turns[0].user, null);
+  assert.deepEqual(trace.turns[0].steps.map((s) => s.kind), ['thinking', 'tool', 'tool', 'note']);
+  // 未配对的 call 最终收到了 error 状态；非 JSON 参数保留原文
+  const call = trace.turns[0].steps[1];
+  assert.equal(call.tool.status, 'error');
+  assert.equal(call.tool.ok, false);
+  assert.equal(call.tool.resultText, 'boom');
+  assert.equal(call.tool.durationMs, 300);
+  assert.equal(call.tool.args, null);
+  assert.equal(call.tool.argsText, 'not-json');
+  // 孤儿结果独立成步
+  const orphan = trace.turns[0].steps[2];
+  assert.equal(orphan.tool.name, 'Grep');
+  assert.equal(orphan.tool.resultText, '孤儿结果');
+  assert.equal(trace.steps.length, 4);
+  assert.equal(trace.session.title, '未命名会话');
+
+  // 未返回的调用
+  const running = buildTrace({
+    session: {},
+    events: [{ at: 1, kind: 'tool_call', tool: { callId: 'q', name: 'WebSearch', args: '{}' } }],
+  });
+  assert.equal(running.turns[0].steps[0].tool.status, 'running');
+  assert.equal(running.turns[0].steps[0].tool.ok, null);
+});
