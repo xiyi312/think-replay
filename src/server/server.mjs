@@ -21,6 +21,43 @@ export const RUNNING_WINDOW_MS = 90_000;
 /** 每个会话的 Trace 缓存条数上限 */
 const TRACE_CACHE_MAX = 8;
 
+// 记录里出现过的本地图片路径（相对会话）才可以被 /api/media 读取
+const MEDIA_MIME = new Map([
+  ['.png', 'image/png'],
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.gif', 'image/gif'],
+  ['.webp', 'image/webp'],
+  ['.bmp', 'image/bmp'],
+  ['.svg', 'image/svg+xml'],
+]);
+const MEDIA_MAX_BYTES = 40 * 1024 * 1024;
+const MEDIA_PATH_KEYS = ['file_path', 'filePath', 'path', 'file', 'target_file', 'notebook_path', 'image', 'image_path', 'imagePath'];
+
+function normFsPath(p) {
+  let s = String(p || '').trim().replace(/\\/g, '/').replace(/\/+/g, '/');
+  if (process.platform === 'win32') s = s.toLowerCase();
+  return s;
+}
+
+/** 收集本条 trace 的工具参数里出现过的路径（用于 /api/media 的读取白名单） */
+function mediaWhitelist(trace) {
+  const out = new Set();
+  for (const turn of trace.turns || []) {
+    for (const step of turn.steps || []) {
+      const args = step.tool && step.tool.args;
+      if (!args || typeof args !== 'object') continue;
+      for (const k of MEDIA_PATH_KEYS) {
+        if (typeof args[k] === 'string' && args[k]) out.add(normFsPath(args[k]));
+      }
+      if (Array.isArray(args.paths)) {
+        for (const p of args.paths) if (typeof p === 'string' && p) out.add(normFsPath(p));
+      }
+    }
+  }
+  return out;
+}
+
 function sendJson(res, status, data) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
@@ -210,6 +247,59 @@ export function createServer() {
     if (pathname.startsWith('/api/watch/')) {
       const id = decodeURIComponent(pathname.slice('/api/watch/'.length));
       return handleWatch(req, res, id);
+    }
+
+    if (pathname.startsWith('/api/raw/')) {
+      // 下载会话原始记录（原始 JSONL）
+      const id = decodeURIComponent(pathname.slice('/api/raw/'.length));
+      const found = findSession(id);
+      if (!found) return sendJson(res, 404, { error: 'session_not_found' });
+      const file = sessionFile(found.adapter, found.meta);
+      let data;
+      try {
+        data = fs.readFileSync(file);
+      } catch {
+        return sendJson(res, 404, { error: 'source_unavailable' });
+      }
+      const base = path.basename(file).replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${base}"`,
+        'Content-Length': data.length,
+        'Cache-Control': 'no-store',
+      });
+      return res.end(data);
+    }
+
+    if (pathname.startsWith('/api/media/')) {
+      // 预览记录里提到过的本地图片：路径必须在 trace 的工具参数里出现过
+      const id = decodeURIComponent(pathname.slice('/api/media/'.length));
+      const reqPath = url.searchParams.get('path') || '';
+      const trace = getTrace(id);
+      if (!trace) return sendJson(res, 404, { error: 'session_not_found' });
+      const key = normFsPath(reqPath);
+      if (!key || !mediaWhitelist(trace).has(key)) return sendJson(res, 403, { error: 'media_not_in_session' });
+      const mime = MEDIA_MIME.get(path.extname(reqPath).toLowerCase());
+      if (!mime) return sendJson(res, 415, { error: 'unsupported_media' });
+      let st;
+      try {
+        st = fs.statSync(reqPath);
+      } catch {
+        return sendJson(res, 404, { error: 'file_missing' });
+      }
+      if (!st.isFile() || st.size > MEDIA_MAX_BYTES) return sendJson(res, 413, { error: 'too_large' });
+      let buf;
+      try {
+        buf = fs.readFileSync(reqPath);
+      } catch {
+        return sendJson(res, 403, { error: 'media_unreadable' });
+      }
+      res.writeHead(200, {
+        'Content-Type': mime,
+        'Content-Length': buf.length,
+        'Cache-Control': 'private, max-age=30',
+      });
+      return res.end(buf);
     }
 
     if (pathname.startsWith('/api/export/')) {

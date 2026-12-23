@@ -1,24 +1,285 @@
-/* think-replay · 思考回放 —— 前端（纯静态、无构建、无依赖；在线模式走本地 API，离线模式读 window.__TRACE__） */
+/* think-replay · 思考回放 —— 执行记录页
+ * 信息层次仿「笔迹实验室 · 执行记录」：顶栏工具 → 标题区 + 轨迹缩略 → 提示条 → 记录目录 / 记录列表（按组展开）→ 条目正文（命令深色块 / 输出 / 字段）
+ * 纯静态、无依赖、无构建；在线模式读本地 API，离线模式读 window.__TRACE__。
+ */
 (() => {
   'use strict';
 
-  // ============================================================
-  //  基础工具
-  // ============================================================
   const OFFLINE = !!window.__OFFLINE__;
   const app = document.getElementById('app');
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  // ============================================================
+  //  i18n —— 「说明语言」：界面说明文案中 / EN，记录正文保持原文
+  // ============================================================
+  const DICT = {
+    zh: {
+      docTitleHome: '思考回放 · think-replay',
+      docTitleRecord: '执行记录',
+      lang: '说明语言',
+      hideMarked: '隐藏已标记',
+      scope: '记录范围',
+      scopeAll: '全部记录',
+      scopeGroup: '仅第 {n} 轮',
+      exportJson: '导出 JSON',
+      rawFile: '原始文件',
+      help: '使用说明',
+      fontDown: '缩小文字',
+      fontUp: '放大文字',
+      homeH1: '全部会话',
+      homeH1Em: '执行记录',
+      homeSub: '本机找到 {n} 个会话 · 来自 {agents} · 点任意一个，查看它的逐条执行记录',
+      homeEmpty: '还没有找到任何会话。先跑一个 WorkBuddy 会话，再点右上角「刷新」。',
+      homeRefresh: '刷新',
+      homeSearchPh: '筛选 标题 / 工作区 / 模型…',
+      recordSuffix: '执行记录',
+      crumbBack: '会话回看',
+      live: '实时跟随',
+      heroLinkLast: '最后答复',
+      heroLinkFirst: '最早输入',
+      heroLinkTech: '技术对照',
+      overviewTag: '轨迹取样',
+      overviewLink: '全部轨迹',
+      thumbAlt: '会话轨迹总览',
+      notice: '原命令、工具参数、执行输出都可以逐条展开核对；思考与系统注入默认折叠。点单条展开原文，点左侧目录切换分组或看对照，点上方缩略图放大预览。',
+      sourceLink: '查看来源与缺项',
+      railTitle: '记录目录',
+      allRecords: '全部记录',
+      railAllBadge: '全',
+      techTitle: '技术对照',
+      filesTitle: '文件与校验值',
+      railNote: '记录和文件包含本机路径与工具输出，对外分享前请先检查隐私。',
+      searchPh: '搜索对话、命令、解释或输出',
+      expandAll: '展开全部',
+      collapseAll: '收起全部',
+      showMore: '显示更多',
+      unitEntries: '条',
+      unitTurns: '轮',
+      unitSteps: '步',
+      unitChars: '字',
+      catAll: '全部',
+      catDialog: '对话',
+      catThinking: '思考',
+      catCommand: '命令',
+      catFile: '文件',
+      catTool: '工具',
+      catMedia: '图片与视频',
+      catFailed: '出错',
+      tagUser: '用户',
+      tagReply: '答复',
+      tagThinking: '思考',
+      tagCommand: '命令',
+      tagFile: '文件',
+      tagTool: '工具',
+      tagMedia: '图片',
+      tagNote: '备注',
+      statusOk: '成功',
+      statusFail: '失败',
+      statusRunning: '运行中',
+      cmdCap: '原命令 · shell 记录',
+      argsCap: '工具参数',
+      outputCap: '执行输出',
+      noOutput: '（无输出）',
+      expandExplain: '展开解释',
+      fields: '查看记录字段',
+      fieldsHide: '收起记录字段',
+      copy: '复制',
+      copied: '已复制',
+      anchorCopied: '已复制链接',
+      revealPrompt: '查看含系统注入的完整提问',
+      promptInjected: '系统注入 {n} 字 · 已折叠',
+      turnN: '第 {n} 轮',
+      groupDesc: '用户提问：「{q}」 · 本轮 {steps} 条记录 · 用时 {dur}',
+      heroDesc: '共 {turns} 轮、{steps} 条记录：思考 {thinking}、对话 {dialog}、命令 {cmd}、文件 {file}、工具 {tool}、图片与视频 {media}；模型 {model}；{start} 至 {end}。原始记录、思考与工具输出均按原文呈现，可逐条核对。',
+      ovHeader: '思考回放 · 轨迹图',
+      ovEmpty: '这次会话还没有步骤',
+      ovFooter: '本机生成',
+      listEmpty: '没有匹配的记录。试试换关键词，或切回「全部」分类。',
+      markOn: '取消标记（开启「隐藏已标记」后会被隐藏）',
+      markOff: '标记此条（开启「隐藏已标记」后会隐藏）',
+      mediaOffline: '离线文件中不包含媒体文件',
+      mediaOpen: '点开放大预览',
+      lbHint: '滚轮缩放 · 拖拽移动 · 双击 1:1 / 适应 · Esc 关闭',
+      lbSave: '保存 PNG',
+      lbSaveImg: '保存图片',
+      statEntries: '记录总数',
+      statThinking: '思考',
+      statDialog: '对话',
+      statCommands: '命令',
+      statFiles: '文件',
+      statTools: '工具',
+      statMedia: '图片与视频',
+      statFailed: '出错',
+      statTurns: '轮次',
+      statSpan: '真实跨度',
+      statModel: '模型',
+      statMarked: '已标记',
+      toolTableTitle: '工具调用',
+      typeDistTitle: '类型分布',
+      thTool: '工具 / 函数',
+      thCount: '次数',
+      thTime: '总耗时',
+      thAvg: '平均',
+      thFail: '失败',
+      filesNote: '路径从工具参数里自动提取；校验值本轮未计算（文件可能在会话之后被改动）。',
+      filesEmpty: '记录里没有出现文件路径。',
+      fhPath: '文件',
+      fhOps: '操作',
+      fhCount: '次数',
+      fhLast: '最近条目',
+      fhHash: '校验值',
+      exportMd: '导出 Markdown',
+      synced: '已同步最新内容',
+      errNotFound: '找不到这个会话（可能已被清理或移动）',
+      errLoad: '加载失败',
+      backHome: '返回会话列表',
+      opRead: '读',
+      opWrite: '写',
+      opEdit: '改',
+      docUnit: '条',
+    },
+    en: {
+      docTitleHome: 'ThinkReplay · think-replay',
+      docTitleRecord: 'Execution Record',
+      lang: 'UI language',
+      hideMarked: 'Hide flagged',
+      scope: 'Scope',
+      scopeAll: 'All entries',
+      scopeGroup: 'Turn {n} only',
+      exportJson: 'Export JSON',
+      rawFile: 'Raw file',
+      help: 'Help',
+      fontDown: 'Smaller text',
+      fontUp: 'Larger text',
+      homeH1: 'All sessions',
+      homeH1Em: 'execution records',
+      homeSub: '{n} sessions on this machine · from {agents} · pick one to read its record entry by entry',
+      homeEmpty: 'No sessions found. Run a WorkBuddy session first, then click Refresh.',
+      homeRefresh: 'Refresh',
+      homeSearchPh: 'Filter title / workspace / model…',
+      recordSuffix: 'Execution Record',
+      crumbBack: 'Session review',
+      live: 'Live',
+      heroLinkLast: 'Final reply',
+      heroLinkFirst: 'First input',
+      heroLinkTech: 'Technical view',
+      overviewTag: 'Trace sample',
+      overviewLink: 'Full trace',
+      thumbAlt: 'Session trace overview',
+      notice: 'Commands, tool arguments and outputs can be expanded entry by entry; thinking and system context are folded by default. Click an entry for the original text, the left rail to switch groups or open the technical view, and the thumbnail above to zoom the preview.',
+      sourceLink: 'Sources & gaps',
+      railTitle: 'Record index',
+      allRecords: 'All entries',
+      railAllBadge: 'All',
+      techTitle: 'Technical view',
+      filesTitle: 'Files & checksums',
+      railNote: 'Records and files contain local paths and tool output — check for privacy before sharing.',
+      searchPh: 'Search dialogue, commands, explanations or output',
+      expandAll: 'Expand all',
+      collapseAll: 'Collapse all',
+      showMore: 'Show more',
+      unitEntries: 'entries',
+      unitTurns: 'turns',
+      unitSteps: 'steps',
+      unitChars: 'chars',
+      catAll: 'All',
+      catDialog: 'Dialogue',
+      catThinking: 'Thinking',
+      catCommand: 'Commands',
+      catFile: 'Files',
+      catTool: 'Tools',
+      catMedia: 'Images',
+      catFailed: 'Failed',
+      tagUser: 'User',
+      tagReply: 'Reply',
+      tagThinking: 'Thinking',
+      tagCommand: 'Command',
+      tagFile: 'File',
+      tagTool: 'Tool',
+      tagMedia: 'Image',
+      tagNote: 'Note',
+      statusOk: 'OK',
+      statusFail: 'Failed',
+      statusRunning: 'Running',
+      cmdCap: 'Original command · shell log',
+      argsCap: 'Tool arguments',
+      outputCap: 'Output',
+      noOutput: '(no output)',
+      expandExplain: 'Explain this step',
+      fields: 'Record fields',
+      fieldsHide: 'Hide record fields',
+      copy: 'Copy',
+      copied: 'Copied',
+      anchorCopied: 'Link copied',
+      revealPrompt: 'Show full prompt with system context',
+      promptInjected: 'system context {n} chars · folded',
+      turnN: 'Turn {n}',
+      groupDesc: 'User prompt: “{q}” · {steps} entries in this turn · {dur}',
+      heroDesc: '{turns} turns, {steps} entries: {thinking} thinking, {dialog} dialogue, {cmd} commands, {file} files, {tool} tools, {media} media; model {model}; {start} – {end}. Original text, thinking and tool output are shown as recorded and can be checked one by one.',
+      ovHeader: 'think-replay · trace map',
+      ovEmpty: 'No steps in this session yet',
+      ovFooter: 'generated locally',
+      listEmpty: 'No matching entries. Try another keyword or switch back to All.',
+      markOn: 'Unflag (hidden when “Hide flagged” is on)',
+      markOff: 'Flag this entry (hidden when “Hide flagged” is on)',
+      mediaOffline: 'Media files are not embedded in offline export',
+      mediaOpen: 'Click to zoom',
+      lbHint: 'Wheel to zoom · drag to pan · double-click 1:1 / fit · Esc to close',
+      lbSave: 'Save PNG',
+      lbSaveImg: 'Save image',
+      statEntries: 'Entries',
+      statThinking: 'Thinking',
+      statDialog: 'Dialogue',
+      statCommands: 'Commands',
+      statFiles: 'Files',
+      statTools: 'Tools',
+      statMedia: 'Images',
+      statFailed: 'Failed',
+      statTurns: 'Turns',
+      statSpan: 'Wall span',
+      statModel: 'Model',
+      statMarked: 'Flagged',
+      toolTableTitle: 'Tool calls',
+      typeDistTitle: 'Distribution',
+      thTool: 'Tool / function',
+      thCount: 'Calls',
+      thTime: 'Total time',
+      thAvg: 'Avg',
+      thFail: 'Failed',
+      filesNote: 'Paths are extracted from tool arguments; checksums are not computed in this run (files may have changed since).',
+      filesEmpty: 'No file paths found in this record.',
+      fhPath: 'File',
+      fhOps: 'Ops',
+      fhCount: 'Count',
+      fhLast: 'Last entry',
+      fhHash: 'Checksum',
+      exportMd: 'Export Markdown',
+      synced: 'Synced latest content',
+      errNotFound: 'Session not found (it may have been removed or moved)',
+      errLoad: 'Failed to load',
+      backHome: 'Back to session list',
+      opRead: 'read',
+      opWrite: 'write',
+      opEdit: 'edit',
+      docUnit: 'entries',
+    },
+  };
+
+  const t = (key, vars) => {
+    const d = DICT[state.lang] || DICT.zh;
+    let s = d[key] != null ? d[key] : DICT.zh[key] != null ? DICT.zh[key] : key;
+    if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? String(vars[k]) : m));
+    return s;
+  };
+
+  // ============================================================
+  //  小工具
+  // ============================================================
   const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ESC_MAP[c]);
-
-  const fmtClock = (ms) => {
-    const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
-    const m = Math.floor(s / 60);
-    return String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
-  };
+  const fmtNum = (n) => (Number(n) || 0).toLocaleString('en-US');
   const fmtDur = (ms) => {
     ms = Math.max(0, Number(ms) || 0);
     if (ms < 1000) return Math.round(ms) + 'ms';
@@ -30,21 +291,30 @@
     if (h < 24) return h + 'h' + String(m % 60).padStart(2, '0') + 'm';
     return Math.floor(h / 24) + 'd' + (h % 24) + 'h';
   };
-  const fmtNum = (n) => (Number(n) || 0).toLocaleString('en-US');
-  const fmtDate = (ms) => {
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmtTime = (ms) => {
     const d = new Date(Number(ms) || 0);
-    if (isNaN(d.getTime())) return '-';
-    const p = (n) => String(n).padStart(2, '0');
-    return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    if (isNaN(d.getTime())) return '--:--:--';
+    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  };
+  const fmtHM = (ms) => {
+    const d = new Date(Number(ms) || 0);
+    if (isNaN(d.getTime())) return '--:--';
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
+  };
+  const fmtDateDot = (ms) => {
+    const d = new Date(Number(ms) || 0);
+    if (isNaN(d.getTime())) return '----------';
+    return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate());
+  };
+  const oneL = (text, max) => {
+    const s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    return s.length > max ? s.slice(0, Math.max(0, max - 1)).trimEnd() + '…' : s;
   };
   const clip = (text, max) => {
     const s = String(text == null ? '' : text);
     if (max <= 0) return '';
     return s.length > max ? s.slice(0, max) + ' …' : s;
-  };
-  const oneL = (text, max) => {
-    const s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
-    return s.length > max ? s.slice(0, Math.max(0, max - 1)).trimEnd() + '…' : s;
   };
   const shortenPath = (p, n) => {
     p = String(p || '');
@@ -52,17 +322,11 @@
     const head = Math.ceil(n * 0.34);
     return p.slice(0, head) + '…' + p.slice(-(n - head - 1));
   };
+  const agentName = (src) => ({ workbuddy: 'WorkBuddy', 'claude-code': 'Claude Code', codex: 'Codex' }[src] || src || 'Agent');
+  const letterFor = (i) => (i < 26 ? String.fromCharCode(65 + i) : 'G' + (i + 1));
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-  const AGENT_NAMES = { workbuddy: 'WorkBuddy', 'claude-code': 'Claude Code', codex: 'Codex' };
-  const agentName = (src) => AGENT_NAMES[src] || src || 'Agent';
-
-  const LOGO_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 15.5c2.6-8 4.9-8 7.1 0s4.6 8 7.1 0"/></svg>';
-
-  const PG_LABELS = ['读取会话记录', '归一化事件', '识别轮次', '生成轨迹'];
-  const PG_PCT = [16, 40, 66, 90, 100];
-
-  /** 极简 Markdown：先转义再替换，绝对不执行原始 HTML */
+  /** 极简 Markdown：先转义再替换，不执行任何原始 HTML */
   function mdLite(text) {
     const safe = esc(text == null ? '' : text);
     const parts = safe.split(/```/);
@@ -86,196 +350,589 @@
   //  状态
   // ============================================================
   const state = {
-    view: 'home',
-    sessions: [],
-    filter: '',
+    lang: 'zh',
+    view: 'home', // home | record | error
     trace: null,
-    flat: [],
-    total: 0,
-    turnByIndex: new Map(),
-    visCount: 0,
-    waveBucket: -1,
-    lastConvTs: 0,
-    expandAll: false,
+    model: null,
+    sessions: [],
+    homeQuery: '',
+    // 记录页
+    viewMode: 'list', // list | tech | files
+    scope: 'all', // 'all' | turnIndex
+    cat: 'all',
+    q: '',
+    hideMarked: false,
+    marked: new Set(),
+    expanded: new Set(),
+    limit: 400,
+    fontScale: 100,
+    thumbUrl: '',
+    live: false,
+    liveRev: '',
     syncTimer: 0,
     lastSyncToast: 0,
-    els: {},
+    homeTimer: 0,
     es: null,
-    homeTimer: null,
-    ui: {
-      playing: false,
-      t: 0,
-      speed: 4,
-      showThinking: true,
-      showArgs: true,
-      showResults: true,
-      hideInjected: true,
-      onlyTurn: null,
-      onlyCurrentTurn: false,
-      selected: -1,
-      tab: 'params',
-      thinkingChars: 300,
-      argsChars: 300,
-      resultChars: 600,
-      live: false,
-      liveRev: '',
-    },
+    lb: { open: false, scale: 1, x: 0, y: 0, drag: null, dl: '' },
   };
-  const ui = state.ui;
 
-  // ============================================================
-  //  Trace → 索引
-  // ============================================================
-  function applyTrace(trace) {
-    state.trace = trace;
-    state.flat = [];
-    state.turnByIndex = new Map();
-    for (const turn of trace.turns || []) {
-      state.turnByIndex.set(turn.index, turn);
-      for (const s of turn.steps || []) state.flat.push(s);
+  function savePref(k, v) {
+    try {
+      localStorage.setItem('think-replay.' + k, v);
+    } catch (e) {}
+  }
+  function loadPref(k, fallback) {
+    try {
+      const v = localStorage.getItem('think-replay.' + k);
+      return v == null ? fallback : v;
+    } catch (e) {
+      return fallback;
     }
-    state.total = Math.max(0, Number(trace.session.playbackMs) || 0);
-    state.visCount = -1;
   }
 
-  function resetUiForTrace() {
-    stopTick();
-    clearTimeout(state.syncTimer);
-    state.expandAll = false;
-    ui.playing = false;
-    ui.selected = -1;
-    ui.onlyTurn = null;
-    ui.onlyCurrentTurn = false;
-    ui.tab = 'params';
-    ui.t = 0;
-    ui.live = false;
-    ui.liveRev = '';
-    state.waveBucket = -1;
-    state.lastConvTs = 0;
+  // ============================================================
+  //  记录模型：把 Trace 摊成「组 → 条目」
+  // ============================================================
+  const FILE_TOOLS = {
+    read: 'r', write: 'w', edit: 'e', multiedit: 'e', glob: 'r', grep: 'r', ls: 'r',
+    notebookedit: 'e', view_file: 'r', create_file: 'w', edit_file: 'e', read_file: 'r',
+    write_file: 'w', str_replace_editor: 'e', apply_patch: 'e',
+  };
+  const COMMAND_RE = /^(bash|shell|sh|zsh|terminal|exec|exec_command|run_command|shell_command|command)$/i;
+  const MEDIA_RE = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
+  const PATH_KEYS = ['file_path', 'filePath', 'path', 'file', 'target_file', 'notebook_path', 'image', 'image_path', 'imagePath'];
+
+  function pathFromArgs(args) {
+    if (!args || typeof args !== 'object') return '';
+    for (const k of PATH_KEYS) if (typeof args[k] === 'string' && args[k].trim()) return args[k].trim();
+    return '';
   }
 
-  function visibleCount(t) {
-    const a = state.flat;
-    let lo = 0;
-    let hi = a.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (a[mid].rel <= t) lo = mid + 1;
-      else hi = mid;
+  function classifyStep(step) {
+    if (step.kind === 'thinking') return { kind: 'thinking', cat: 'thinking' };
+    if (step.kind === 'reply') return { kind: 'reply', cat: 'dialog' };
+    if (step.kind === 'note') return { kind: 'note', cat: 'dialog' };
+    const tool = step.tool || {};
+    const nm = String(tool.name || 'tool').toLowerCase();
+    const args = tool.args && typeof tool.args === 'object' ? tool.args : {};
+    const path = pathFromArgs(args);
+    if ((path && MEDIA_RE.test(path)) || /viewimage|view_image|read_image/.test(nm)) {
+      return { kind: 'media', cat: 'media', media: path };
     }
-    return lo;
+    if (COMMAND_RE.test(nm) || (typeof args.command === 'string' && args.command)) {
+      return { kind: 'command', cat: 'command' };
+    }
+    if (FILE_TOOLS[nm] || path) return { kind: 'file', cat: 'file', path };
+    return { kind: 'tool', cat: 'tool' };
   }
 
-  function levelOf(s) {
-    if (s.kind === 'thinking') return 0.32 + 0.58 * Math.min(1, (s.chars || 0) / 900);
-    if (s.kind === 'tool') return 0.48 + 0.4 * Math.min(1, (s.durationMs || 0) / 6000);
-    if (s.kind === 'reply') return 0.34;
-    return 0.14;
+  function toolVerb(name, lang) {
+    const n = String(name || '').toLowerCase();
+    const zh = {
+      read: '读取', write: '写入', edit: '编辑', multiedit: '编辑', glob: '查找文件', grep: '搜索内容', ls: '列出目录',
+      bash: '运行命令', viewimage: '查看图片', view_image: '查看图片', read_image: '查看图片',
+      webfetch: '抓取网页', websearch: '搜索网页', taskcreate: '创建任务', taskupdate: '更新任务', toolsearch: '查找工具',
+    };
+    const en = {
+      read: 'Read', write: 'Write', edit: 'Edit', multiedit: 'Edit', glob: 'Glob', grep: 'Grep', ls: 'List',
+      bash: 'Run', viewimage: 'View image', view_image: 'View image', read_image: 'View image',
+      webfetch: 'Fetch', websearch: 'Search web', taskcreate: 'Create task', taskupdate: 'Update task', toolsearch: 'Find tools',
+    };
+    const m = lang === 'en' ? en : zh;
+    return (m[n] || name || 'tool') + (lang === 'en' ? ' ' : '');
   }
-  function colorOf(s) {
-    if (s.kind === 'thinking') return '#7c5cfc';
-    if (s.kind === 'tool') return s.tool && s.tool.ok === false ? '#b42318' : '#e5484d';
-    if (s.kind === 'reply') return '#2f6bff';
-    return '#9aa3b2';
+
+  function briefArgs(tool) {
+    const a = tool && tool.args;
+    if (!a || typeof a !== 'object') return '';
+    for (const k of ['description', 'prompt', 'query', 'url', 'pattern', 'command', 'cmd', 'file_path', 'path']) {
+      const v = a[k];
+      if (typeof v === 'string' && v.trim()) return oneL(v.replace(/\s+/g, ' '), 30);
+    }
+    const ks = Object.keys(a);
+    if (!ks.length) return '';
+    const v = a[ks[0]];
+    return typeof v === 'string' ? oneL(v, 30) : '';
+  }
+
+  function buildModel(trace) {
+    const groups = [];
+    const entries = [];
+    const byKey = new Map();
+    const files = new Map();
+
+    (trace.turns || []).forEach((turn, gi) => {
+      const letter = letterFor(gi);
+      const group = { index: turn.index, letter, turn, entries: [] };
+      const raw = [];
+      if (turn.user) {
+        raw.push({ kind: 'user', cat: 'dialog', user: turn.user, step: null, tool: null, at: turn.user.at || turn.startedAt, durationMs: 0, failed: false });
+      }
+      for (const s of turn.steps || []) {
+        const c = classifyStep(s);
+        raw.push({
+          kind: c.kind,
+          cat: c.cat,
+          media: c.media || '',
+          path: c.path || '',
+          step: s,
+          tool: s.tool || null,
+          at: s.at,
+          durationMs: s.durationMs || 0,
+          failed: !!(s.tool && s.tool.ok === false),
+        });
+      }
+      raw.forEach((it, i) => {
+        it.key = letter + pad(i + 1);
+        it.group = group;
+        it.turnIndex = turn.index;
+        group.entries.push(it);
+        entries.push(it);
+        byKey.set(it.key, it);
+      });
+      if (group.entries.length) groups.push(group);
+
+      for (const e of group.entries) {
+        if (e.kind !== 'file' || !e.path) continue;
+        const nm = String((e.tool && e.tool.name) || '').toLowerCase();
+        const op = FILE_TOOLS[nm] || 'r';
+        const f = files.get(e.path) || { path: e.path, r: 0, w: 0, e: 0, count: 0, lastKey: '', lastAt: 0 };
+        f[op]++;
+        f.count++;
+        f.lastKey = e.key;
+        f.lastAt = e.at;
+        files.set(e.path, f);
+      }
+    });
+
+    return { groups, entries, byKey, files: Array.from(files.values()).sort((a, b) => b.count - a.count) };
+  }
+
+  function countsOf(entries) {
+    const c = { all: entries.length, dialog: 0, thinking: 0, command: 0, file: 0, tool: 0, media: 0, failed: 0 };
+    for (const e of entries) {
+      if (c[e.cat] != null) c[e.cat]++;
+      if (e.failed) c.failed++;
+    }
+    return c;
+  }
+
+  // ---------- 条目文案 ----------
+  function summaryOf(e) {
+    const lang = state.lang;
+    if (e.kind === 'user') return (lang === 'en' ? 'Prompt: ' : '提问：') + oneL(e.user.text || '', 34);
+    if (e.kind === 'thinking' || e.kind === 'reply' || e.kind === 'note') return oneL(e.step && e.step.text, 44);
+    const name = (e.tool && e.tool.name) || 'tool';
+    const p = String(e.path || e.media || '').split(/[\\/]/).pop() || '';
+    if (e.kind === 'command') {
+      const a = e.tool && e.tool.args && typeof e.tool.args === 'object' ? e.tool.args : {};
+      const cmd = a.command || a.cmd || (e.tool && e.tool.argsText) || '';
+      return oneL(String(cmd), 44);
+    }
+    if (e.kind === 'file' || e.kind === 'media') return (toolVerb(name, lang) + (p ? ' ' + p : '')).trim();
+    return oneL(name + (briefArgs(e.tool) ? ' · ' + briefArgs(e.tool) : ''), 44);
+  }
+
+  function metaOf(e) {
+    if (e.kind === 'user' || e.kind === 'reply' || e.kind === 'note') return '';
+    return e.durationMs > 0 ? fmtDur(e.durationMs) : '';
+  }
+
+  function explainFor(e) {
+    const lang = state.lang;
+    const cwd = (state.trace && state.trace.session.cwd) || '';
+    const name = (e.tool && e.tool.name) || 'tool';
+    if (e.kind === 'command') {
+      const a = e.tool && e.tool.args && typeof e.tool.args === 'object' ? e.tool.args : {};
+      const cmd = oneL(a.command || a.cmd || '', 70);
+      return lang === 'en'
+        ? 'Runs a shell command' + (cwd ? ' in ' + cwd : '') + (cmd ? ' — `' + cmd + '`.' : '.')
+        : '在' + (cwd ? '工作区 ' + cwd : '终端') + '执行一条 shell 命令' + (cmd ? '：`' + cmd + '`' : '') + '。';
+    }
+    if (e.kind === 'file') {
+      const op = FILE_TOOLS[String(name).toLowerCase()] || 'r';
+      const p = e.path || '';
+      if (lang === 'en') return ({ r: 'Reads', w: 'Writes', e: 'Edits' }[op] || 'Accesses') + ' ' + (p || 'a file') + (e.failed ? ' (failed).' : '.');
+      return ({ r: '读取', w: '写入', e: '编辑' }[op] || '访问') + (p ? '文件 ' + p : '文件') + (e.failed ? '（失败）。' : '。');
+    }
+    if (e.kind === 'media') return lang === 'en' ? 'Opens / previews media: ' + (e.media || '—') + '.' : '查看 / 预览图片：' + (e.media || '—') + '。';
+    return lang === 'en' ? 'Calls tool “' + name + '”.' : '调用工具「' + name + '」。';
+  }
+
+  function rawRecord(e) {
+    const rec = {
+      key: e.key,
+      group: e.group.letter,
+      turn: e.turnIndex,
+      kind: e.kind,
+      at: new Date(e.at).toISOString(),
+      durationMs: e.durationMs,
+      failed: e.failed || undefined,
+    };
+    if (e.user) rec.user = { textChars: (e.user.text || '').length, hasInjected: !!e.user.hasInjected, injectedChars: e.user.injectedChars || 0 };
+    if (e.step && e.step.chars) rec.chars = e.step.chars;
+    if (e.tool) {
+      rec.tool = {
+        name: e.tool.name,
+        callId: e.tool.callId || null,
+        status: e.tool.status,
+        args: e.tool.args,
+        argsChars: e.tool.argsChars,
+        resultChars: e.tool.resultChars,
+      };
+    }
+    return rec;
+  }
+
+  function copyTextOf(e) {
+    if (e.kind === 'user') return e.user.text || '';
+    if (e.kind === 'thinking' || e.kind === 'reply' || e.kind === 'note') return (e.step && e.step.text) || '';
+    const tool = e.tool || {};
+    const a = tool.args && typeof tool.args === 'object' ? tool.args : {};
+    const head = e.kind === 'command' ? '$ ' + (a.command || a.cmd || tool.argsText || '') : tool.argsText || '';
+    return (head + '\n\n' + (tool.resultText || '')).trim();
   }
 
   // ============================================================
-  //  渲染：顶栏 / 首页
+  //  选择器（搜索 / 分类）
   // ============================================================
-  function topbarHtml() {
+  function scopedEntries() {
+    let arr = state.model.entries;
+    if (state.scope !== 'all') arr = arr.filter((e) => e.turnIndex === state.scope);
+    if (state.hideMarked) arr = arr.filter((e) => !state.marked.has(e.key));
+    return arr;
+  }
+  function haystackOf(e) {
+    if (e._hay !== undefined) return e._hay;
+    const parts = [e.key, e.kind, e.cat, e.failed ? 'failed error 出错 失败' : ''];
+    if (e.user) parts.push(e.user.text || '');
+    if (e.step) parts.push(e.step.text || '');
+    if (e.tool) parts.push(e.tool.name || '', e.tool.argsText || '', e.tool.resultText || '');
+    e._hay = parts.join('\n').toLowerCase();
+    return e._hay;
+  }
+  function computeView() {
+    const base = scopedEntries();
+    const q = state.q.trim().toLowerCase();
+    const searched = q ? base.filter((e) => haystackOf(e).indexOf(q) > -1) : base;
+    const counts = countsOf(searched);
+    let list = searched;
+    if (state.cat === 'failed') list = searched.filter((e) => e.failed);
+    else if (state.cat !== 'all') list = searched.filter((e) => e.cat === state.cat);
+    return { counts, list, total: state.model.entries.length };
+  }
+
+  // ============================================================
+  //  轨迹总览图（Canvas → dataURL）
+  // ============================================================
+  function ovLevel(s) {
+    if (s.kind === 'thinking') return 0.35 + 0.55 * Math.min(1, (s.chars || 0) / 900);
+    if (s.kind === 'reply') return 0.4;
+    if (s.kind === 'note') return 0.18;
+    const nm = String((s.tool && s.tool.name) || '').toLowerCase();
+    if (COMMAND_RE.test(nm)) return 0.5 + 0.4 * Math.min(1, (s.durationMs || 0) / 6000);
+    return 0.44 + 0.34 * Math.min(1, (s.durationMs || 0) / 6000);
+  }
+  function ovColor(s) {
+    if (s.kind === 'thinking') return '#6d5bd0';
+    if (s.kind === 'reply') return '#12996a';
+    if (s.kind === 'note') return '#94a3b8';
+    if (s.tool && s.tool.ok === false) return '#dc2626';
+    const nm = String((s.tool && s.tool.name) || '').toLowerCase();
+    if (COMMAND_RE.test(nm)) return '#2563eb';
+    if (FILE_TOOLS[nm]) return '#0e9fb5';
+    return '#4f7cf7';
+  }
+
+  function drawOverview(trace, opts) {
+    opts = opts || {};
+    const W = 1280;
+    const H = 560;
+    const S = opts.scale || 1.25;
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(W * S);
+    cv.height = Math.round(H * S);
+    const g = cv.getContext('2d');
+    if (!g) return cv;
+    g.scale(S, S);
+    const F = '"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif';
+    const s = trace.session;
+
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, W, H);
+
+    // header
+    g.textBaseline = 'alphabetic';
+    g.textAlign = 'left';
+    g.fillStyle = '#111827';
+    g.font = '700 21px ' + F;
+    g.fillText(oneL(s.title, 46), 44, 46);
+    g.fillStyle = '#8a94a6';
+    g.font = '400 12.5px ' + F;
+    const c = s.counts;
+    g.fillText(
+      t('ovHeader') + '  ·  ' + c.turns + ' ' + t('unitTurns') + ' / ' + c.steps + ' ' + t('unitSteps') + '  ·  ' + fmtTime(s.startedAt) + ' – ' + fmtTime(s.endedAt),
+      44, 68
+    );
+    g.strokeStyle = '#edf1f7';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(44, 86);
+    g.lineTo(W - 44, 86);
+    g.stroke();
+
+    // plot area
+    const x0 = 52;
+    const x1 = W - 52;
+    const yTop = 122;
+    const yBot = H - 78;
+    g.strokeStyle = '#f1f4f9';
+    for (let i = 0; i < 4; i++) {
+      const y = yTop + ((yBot - yTop) * i) / 3;
+      g.beginPath();
+      g.moveTo(x0, y);
+      g.lineTo(x1, y);
+      g.stroke();
+    }
+
+    const steps = [];
+    for (const turn of trace.turns || []) for (const st of turn.steps || []) steps.push({ s: st, turn });
+    const n = steps.length;
+    if (!n) {
+      g.fillStyle = '#8a94a6';
+      g.font = '400 14px ' + F;
+      g.textAlign = 'center';
+      g.fillText(t('ovEmpty'), W / 2, (yTop + yBot) / 2);
+      return cv;
+    }
+    const xAt = (i) => (n === 1 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * i) / (n - 1));
+    const yOf = (st) => {
+      const lv = Math.max(0, Math.min(1, ovLevel(st)));
+      return yBot - lv * (yBot - yTop);
+    };
+    const veryDense = n > 420;
+
+    // group separators + letters（标签太挤时跳过，避免重叠）
+    let cursor = 0;
+    let lastLabelX = -9999;
+    const labelStep = veryDense ? Math.ceil((trace.turns || []).length / 12) : 1;
+    (trace.turns || []).forEach((turn, gi) => {
+      const cnt = (turn.steps || []).length;
+      if (!cnt) return;
+      const gx = xAt(cursor);
+      if (gi > 0) {
+        g.strokeStyle = '#e6ebf4';
+        g.setLineDash([3, 4]);
+        g.beginPath();
+        g.moveTo(gx, yTop - 10);
+        g.lineTo(gx, yBot + 8);
+        g.stroke();
+        g.setLineDash([]);
+      }
+      if (gi % labelStep === 0) {
+        const lab = letterFor(gi) + ' · ' + t('turnN', { n: turn.index });
+        g.font = '600 11px ' + F;
+        const lw = g.measureText(lab).width;
+        const lx = Math.min(gx + 6, x1 - lw);
+        if (lx - lastLabelX > 54) {
+          g.fillStyle = '#9aa4b5';
+          g.textAlign = 'left';
+          g.fillText(lab, lx, yTop - 8);
+          lastLabelX = lx + lw;
+        }
+      }
+      cursor += cnt;
+    });
+
+    // gradient line
+    const grad = g.createLinearGradient(x0, 0, x1, 0);
+    grad.addColorStop(0, '#6d5bd0');
+    grad.addColorStop(0.5, '#2563eb');
+    grad.addColorStop(1, '#0e9fb5');
+    g.strokeStyle = grad;
+    g.lineWidth = veryDense ? 1.25 : 1.9;
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    g.beginPath();
+    steps.forEach((it, i) => {
+      const x = xAt(i);
+      const y = yOf(it.s);
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    });
+    g.stroke();
+
+    // nodes
+    const every = n > 500 ? Math.ceil(n / 500) : 1;
+    const r = veryDense ? 1.8 : 2.9;
+    steps.forEach((it, i) => {
+      if (i % every !== 0 && i !== n - 1) return;
+      g.beginPath();
+      g.arc(xAt(i), yOf(it.s), r, 0, Math.PI * 2);
+      g.fillStyle = ovColor(it.s);
+      g.fill();
+      if (!veryDense) {
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 1;
+        g.stroke();
+      }
+    });
+
+    // legend
+    const ly = H - 34;
+    let lx = 52;
+    g.font = '400 12px ' + F;
+    g.textAlign = 'left';
+    const legend = [
+      [t('tagThinking'), '#6d5bd0'],
+      [t('tagCommand'), '#2563eb'],
+      [t('tagFile'), '#0e9fb5'],
+      [t('tagReply'), '#12996a'],
+      [t('catFailed'), '#dc2626'],
+    ];
+    for (const [lb, col] of legend) {
+      g.fillStyle = col;
+      g.beginPath();
+      g.arc(lx + 4, ly - 4, 4, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#566074';
+      g.fillText(lb, lx + 13, ly);
+      lx += 13 + g.measureText(lb).width + 18;
+    }
+    g.textAlign = 'right';
+    g.fillStyle = '#9aa4b5';
+    g.font = '400 11.5px ' + F;
+    g.fillText('think-replay · ' + t('ovFooter'), W - 52, ly);
+    return cv;
+  }
+
+  function overviewDataUrl(trace, scale) {
+    try {
+      return drawOverview(trace, { scale: scale || 1.25 }).toDataURL('image/png');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // ============================================================
+  //  图标
+  // ============================================================
+  const SVG = {
+    logo: '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 20.5c1.7-8 3.7-10.2 5.8-5.6 2 4.6 3.2 7.8 5.2 1.6 1.8-5.6 3.6-9 5.9-4.6"/><path d="M5 24.5h18"/></svg>',
+    clock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2 1.2"/></svg>',
+    search: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7.8" cy="7.8" r="5"/><path d="M11.6 11.6L15.5 15.5"/></svg>',
+    chev: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>',
+    eye: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 10s2.9-5 8.2-5 8.2 5 8.2 5-2.9 5-8.2 5-8.2-5-8.2-5z"/><circle cx="10" cy="10" r="2.1" fill="currentColor" stroke="none"/></svg>',
+    eyeOff: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 10s2.9-5 8.2-5 8.2 5 8.2 5-2.9 5-8.2 5-8.2-5-8.2-5z" opacity=".45"/><path d="M3.2 3.2l13.6 13.6"/></svg>',
+    tech: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 6h8M14 6h3M3 10h3M8 10h9M3 14h11"/><circle cx="12.5" cy="6" r="1.6" fill="currentColor" stroke="none"/><circle cx="6.5" cy="10" r="1.6" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14" r="1.6" fill="currentColor" stroke="none"/></svg>',
+    folder: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.6 6.2c0-1 .8-1.8 1.8-1.8h3l1.6 1.8h5.6c1 0 1.8.8 1.8 1.8v5.6c0 1-.8 1.8-1.8 1.8H4.4c-1 0-1.8-.8-1.8-1.8V6.2z"/></svg>',
+    info: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.6"/><circle cx="8" cy="5.1" r=".7" fill="currentColor" stroke="none"/></svg>',
+  };
+
+  // ============================================================
+  //  首页
+  // ============================================================
+  function topbarHtml(mode) {
+    const langBtns =
+      '<button class="lang-btn' + (state.lang === 'en' ? ' active' : '') + '" data-lang="en">EN</button>' +
+      '<button class="lang-btn' + (state.lang === 'zh' ? ' active' : '') + '" data-lang="zh">中文</button>';
+
+    let right = '';
+    if (mode === 'record') {
+      const s = state.trace ? state.trace.session : null;
+      const groups = state.model ? state.model.groups : [];
+      right +=
+        '<label class="switch" title="' + esc(t('hideMarked')) + '">' +
+        '<input type="checkbox" id="chk-hide-marked"' + (state.hideMarked ? ' checked' : '') + '>' +
+        '<i class="sw-track"></i>' +
+        '<span class="sw-text">' + t('hideMarked') + ' <b>' + state.marked.size + '</b></span>' +
+        '</label>' +
+        '<select id="scope-select" class="scope-select" title="' + esc(t('scope')) + '">' +
+        '<option value="all"' + (state.scope === 'all' ? ' selected' : '') + '>' + t('scopeAll') + '</option>' +
+        groups
+          .map((g) => '<option value="' + g.index + '"' + (state.scope === g.index ? ' selected' : '') + '>' + esc(t('scopeGroup', { n: g.index })) + '</option>')
+          .join('') +
+        '</select>' +
+        '<button class="btn" id="btn-export-json">' + t('exportJson') + '</button>' +
+        (OFFLINE ? '' : '<button class="btn primary" id="btn-raw">' + t('rawFile') + '</button>');
+    } else {
+      right += '<button class="btn ghost" id="btn-help">' + t('help') + '</button>';
+    }
+    right +=
+      '<button class="tb-iconbtn" id="btn-font-down" title="' + esc(t('fontDown')) + '">A−</button>' +
+      '<button class="tb-iconbtn" id="btn-font-up" title="' + esc(t('fontUp')) + '">A+</button>';
+
     return (
-      '<header class="topbar">' +
-      '  <div class="brand" id="btn-brand" role="button" tabindex="0" title="回到会话列表">' +
-      '    <span class="brand-logo">' + LOGO_SVG + '</span>' +
-      '    <span class="brand-name">思考回放</span>' +
-      '    <span class="brand-sub">think-replay</span>' +
-      '  </div>' +
-      '  <div class="top-right">' +
-      '    <span class="local-badge"><span class="shield">✓</span>仅在本机处理</span>' +
-      '    <button class="link-btn" id="btn-help">使用说明</button>' +
-      '  </div>' +
-      '</header>'
+      '<header class="topbar"><div class="tb-inner">' +
+      '<button class="brand" id="brand" title="' + esc(t('homeH1')) + '">' +
+      '<span class="brand-mark">' + SVG.logo + '</span>' +
+      '<span class="brand-name">思考回放</span>' +
+      '<span class="brand-en">think-replay</span>' +
+      '</button>' +
+      '<div class="tb-right">' +
+      '<div class="lang-switch"><span class="lang-label">' + t('lang') + '</span>' + langBtns + '</div>' +
+      right +
+      '</div>' +
+      '</div></header>'
     );
   }
 
   function sessionCardHtml(s) {
     const c = s.counts || {};
-    const live = s.running ? ' <span class="live on">进行中</span>' : '';
+    const live = s.running ? '<span class="sc-live"><i></i>' + (state.lang === 'en' ? 'running' : '进行中') + '</span>' : '';
+    const parts = [
+      '<span class="pill">' + (c.turns || 0) + ' ' + t('unitTurns') + '</span>',
+      '<span class="pill">' + (c.steps || 0) + ' ' + t('unitSteps') + '</span>',
+      '<span class="pill p-think">' + t('tagThinking') + ' ' + (c.thinking || 0) + '</span>',
+      '<span class="pill p-cmd">' + t('tagCommand') + ' ' + (c.tools || 0) + '</span>',
+      '<span class="pill p-reply">' + t('tagReply') + ' ' + (c.replies || 0) + '</span>',
+    ].join('');
     return (
-      '<article class="card session-card" data-id="' + esc(s.id) + '" tabindex="0">' +
-      '  <div class="sc-main">' +
-      '    <div class="sc-title"><span>' + esc(s.title || '未命名会话') + '</span>' + live + '</div>' +
-      '    <div class="sc-meta"><b>' + esc(s.agent || agentName(s.source)) + '</b>' +
+      '<article class="s-card" data-id="' + esc(s.id) + '" tabindex="0">' +
+      '<div class="sc-top"><h3 class="sc-title">' + esc(s.title || '未命名会话') + '</h3>' + live + '</div>' +
+      '<div class="sc-meta"><b>' + esc(s.agent || agentName(s.source)) + '</b>' +
       (s.model ? ' · ' + esc(s.model) : '') +
-      (s.cwd ? ' · ' + esc(shortenPath(s.cwd, 46)) : '') +
-      ' · ' + esc(fmtDate(s.updatedAt)) + '</div>' +
-      '    <div class="sc-pills">' +
-      '      <span class="pill">' + (c.turns || 0) + ' 轮</span>' +
-      '      <span class="pill think">思考 ' + (c.thinking || 0) + '</span>' +
-      '      <span class="pill tool">工具 ' + (c.tools || 0) + '</span>' +
-      '      <span class="pill reply">回复 ' + (c.replies || 0) + '</span>' +
-      '      <span class="pill">' + (c.steps || 0) + ' 步</span>' +
-      '    </div>' +
-      '  </div>' +
-      '  <div class="sc-arrow">›</div>' +
+      (s.cwd ? ' · ' + esc(shortenPath(s.cwd, 52)) : '') + '</div>' +
+      '<div class="sc-foot">' + parts + '<span class="sc-date">' + esc(fmtDateDot(s.updatedAt) + ' ' + fmtHM(s.updatedAt)) + '</span></div>' +
       '</article>'
     );
   }
 
-  function filteredSessions() {
-    const q = state.filter.trim().toLowerCase();
+  function filterSessions() {
+    const q = state.homeQuery.trim().toLowerCase();
     if (!q) return state.sessions;
-    return state.sessions.filter((s) =>
-      [s.title, s.cwd, s.model, s.agent, s.id].some((x) => String(x || '').toLowerCase().indexOf(q) > -1)
-    );
-  }
-
-  function emptyHtml() {
-    if (state.sessions.length && state.filter.trim()) {
-      return '<div class="card empty">没有匹配「' + esc(state.filter.trim()) + '」的会话，换个关键词试试。</div>';
-    }
-    return (
-      '<div class="card empty">' +
-      '还没有找到任何会话。<br>' +
-      '先跑一个 WorkBuddy 会话，再点「刷新」；或确认会话目录里有 <code>*.jsonl</code>（默认 <code>~/.workbuddy/projects/</code>）。<br>' +
-      '<span class="muted">目前内置的数据源：WorkBuddy —— 更多 Agent 适配器持续接入中。</span>' +
-      '</div>'
-    );
-  }
-
-  function homeHtml() {
-    const list = filteredSessions();
-    const agents = Array.from(new Set(state.sessions.map((s) => s.agent).filter(Boolean)));
-    return (
-      '<main class="home">' +
-      '  <section class="card home-bar">' +
-      '    <div class="hb-left">' +
-      '      <div class="hb-title">本机会话</div>' +
-      '      <div class="hb-sub">找到 <b>' + state.sessions.length + '</b> 个会话' +
-      (agents.length ? ' · 来自 <b>' + esc(agents.join(' / ')) + '</b>' : '') +
-      ' · 点开任意一个，回放它的思考过程</div>' +
-      '    </div>' +
-      '    <div class="hb-right">' +
-      '      <input id="home-search" class="search" type="search" placeholder="筛选 标题 / 工作区 / 模型…" value="' + esc(state.filter) + '" autocomplete="off" spellcheck="false">' +
-      '      <button class="btn" id="btn-refresh">↻ 刷新</button>' +
-      '    </div>' +
-      '  </section>' +
-      '  <div class="session-list" id="session-list">' + (list.length ? list.map(sessionCardHtml).join('') : emptyHtml()) + '</div>' +
-      '</main>'
-    );
+    return state.sessions.filter((s) => [s.title, s.cwd, s.model, s.agent, s.id].some((x) => String(x || '').toLowerCase().indexOf(q) > -1));
   }
 
   function renderHome() {
     if (OFFLINE) return;
-    app.innerHTML = topbarHtml() + homeHtml();
-    document.title = '思考回放 · think-replay';
+    const list = filterSessions();
+    const agents = Array.from(new Set(state.sessions.map((s) => s.agent).filter(Boolean)));
+    const body = list.length
+      ? '<div class="s-grid" id="s-grid">' + list.map(sessionCardHtml).join('') + '</div>'
+      : '<div class="empty">' + t('homeEmpty') + '</div>';
+    app.innerHTML =
+      topbarHtml('home') +
+      '<main class="home">' +
+      '  <section class="home-hero">' +
+      '    <div class="hero-crumb">' + t('homeSub', { n: state.sessions.length, agents: agents.join(' / ') || '—' }) + '</div>' +
+      '    <h1 class="hero-title"><span>' + t('homeH1') + '</span> <em>' + t('homeH1Em') + '</em></h1>' +
+      '    <div class="home-tools">' +
+      '      <div class="searchbox"><span class="sb-ico">' + SVG.search + '</span>' +
+      '        <input id="home-search" type="search" placeholder="' + esc(t('homeSearchPh')) + '" value="' + esc(state.homeQuery) + '" autocomplete="off" spellcheck="false">' +
+      '      </div>' +
+      '      <button class="btn" id="btn-home-refresh">' + t('homeRefresh') + '</button>' +
+      '    </div>' +
+      '  </section>' +
+      body +
+      '</main>';
+    document.title = t('docTitleHome');
   }
 
-  function renderSessionList() {
-    const el = $('#session-list');
-    if (!el) return;
-    const list = filteredSessions();
-    el.innerHTML = list.length ? list.map(sessionCardHtml).join('') : emptyHtml();
+  function renderSessionGrid() {
+    const grid = $('#s-grid');
+    const list = filterSessions();
+    if (grid) grid.outerHTML = list.length ? '<div class="s-grid" id="s-grid">' + list.map(sessionCardHtml).join('') + '</div>' : '<div class="empty">' + t('homeEmpty') + '</div>';
   }
 
   async function loadHome() {
@@ -283,997 +940,566 @@
     try {
       const res = await fetch('/api/sessions', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      state.sessions = data.sessions || [];
-    } catch (err) {
+      state.sessions = (await res.json()).sessions || [];
+    } catch (e) {
       state.sessions = [];
     }
     if (state.view === 'home') renderHome();
   }
 
   // ============================================================
-  //  渲染：会话页骨架
+  //  记录页
   // ============================================================
-  function sessionHtml() {
+  function heroHtml() {
     const tr = state.trace;
-    const c = tr.session.counts;
-    const liveBadge = OFFLINE
-      ? ''
-      : '<span id="live-badge" class="live ' + (ui.live ? 'on' : 'off') + '">' + (ui.live ? '实时跟随' : '已结束') + '</span>';
-
+    const s = tr.session;
+    const c = s.counts;
+    const desc = t('heroDesc', {
+      turns: c.turns,
+      steps: c.steps,
+      thinking: c.thinking,
+      dialog: (c.users || 0) + (c.replies || 0),
+      cmd: countCmd(),
+      file: countFiles(),
+      tool: countTool(),
+      media: countMedia(),
+      model: s.model || '—',
+      start: fmtTime(s.startedAt),
+      end: fmtTime(s.endedAt),
+    });
+    const live = !OFFLINE && state.live ? '<span class="live-pill on" id="live-pill">● ' + t('live') + '</span>' : '<span id="live-pill"></span>';
     return (
-      topbarHtml() +
-      '<main class="session-view">' +
-      '  <section class="card info-bar">' +
-      '    <div class="ib-left">' +
-      '      <div class="ib-title"><span>' + esc(tr.session.title) + '</span>' + liveBadge + '</div>' +
-      '      <div class="ib-meta">' +
-      '        <span>' + esc(agentName(tr.session.source)) + '</span><span class="sep">·</span>' +
-      (tr.session.model ? '<span>' + esc(tr.session.model) + '</span><span class="sep">·</span>' : '') +
-      '        <span>' + c.turns + ' 轮</span><span class="sep">·</span>' +
-      '        <span>' + c.steps + ' 步</span><span class="sep">·</span>' +
-      '        <span>思考 ' + c.thinking + '</span><span class="sep">·</span>' +
-      '        <span>工具 ' + c.tools + '</span><span class="sep">·</span>' +
-      '        <span>跨度 ' + fmtDur(tr.session.durationMs) + '</span><span class="sep">·</span>' +
-      '        <span>' + fmtDate(tr.session.startedAt) + '</span>' +
-      '      </div>' +
+      '<section class="hero">' +
+      '  <div class="hero-main">' +
+      '    <div class="crumb"><span class="crumb-ico">' + SVG.clock + '</span>' + esc(fmtDateDot(s.startedAt)) + ' <span class="slash">/</span> ' + t('crumbBack') + ' ' + live + '</div>' +
+      '    <h1 class="hero-title"><span>' + esc(s.title) + '</span> <em>' + t('recordSuffix') + '</em></h1>' +
+      '    <p class="hero-desc">' + esc(desc) + '</p>' +
+      '    <div class="hero-links">' +
+      '      <button class="hlink" data-action="last-reply">' + t('heroLinkLast') + ' →</button>' +
+      '      <button class="hlink" data-action="first-input">' + t('heroLinkFirst') + ' →</button>' +
+      '      <button class="hlink" data-action="go-tech">' + t('heroLinkTech') + ' →</button>' +
       '    </div>' +
-      '    <div class="ib-actions">' +
-      (OFFLINE ? '' : '<button class="btn" id="btn-switch">更换会话</button><button class="btn" id="btn-export-html-top">导出离线 HTML</button>') +
-      '    </div>' +
-      '  </section>' +
-
-      '  <div class="grid-main">' +
-      '    <section class="card pane">' +
-      '      <div class="pane-head"><h3>原始对话</h3><span class="pane-sub" id="conv-counter"></span></div>' +
-      '      <div class="conv-wrap"><div class="conv" id="conv"></div></div>' +
-      '      <div class="wave-wrap" id="wave-wrap">' +
-      '        <canvas class="wave-canvas" id="wave"></canvas>' +
-      '        <div class="wave-marker" id="wave-marker"></div>' +
-      '      </div>' +
-      '      <div class="wave-legend">' +
-      '        <span class="lg"><i style="background:#7c5cfc"></i>思考</span>' +
-      '        <span class="lg"><i style="background:#e5484d"></i>工具</span>' +
-      '        <span class="lg"><i style="background:#2f6bff"></i>回复</span>' +
-      '        <span>柱高 = 长度 / 耗时，拖动可定位</span>' +
-      '      </div>' +
-      '      <div class="player-bar">' +
-      '        <button class="icon-btn" id="btn-rewind" title="回到开头 (R)">⏮</button>' +
-      '        <button class="icon-btn" id="btn-prev" title="上一步 (←)">‹</button>' +
-      '        <button class="icon-btn play" id="btn-play" title="播放 / 暂停 (空格)">▶</button>' +
-      '        <button class="icon-btn" id="btn-next" title="下一步 (→)">›</button>' +
-      '        <span class="clock"><b id="clock-now">00:00</b> / <span id="clock-total">00:00</span></span>' +
-      '        <span class="spacer"></span>' +
-      '        <select id="speed-select" class="speed-select" title="回放倍速">' +
-      [1, 2, 4, 8, 16].map((v) => '<option value="' + v + '"' + (v === ui.speed ? ' selected' : '') + '>' + v + 'x</option>').join('') +
-      '        </select>' +
-      '      </div>' +
-      '    </section>' +
-
-      '    <section class="card pane">' +
-      '      <div class="pane-head"><h3>思考轨迹</h3><span class="pane-sub">每张卡 = 一轮；折线 = 这轮每一步的起伏</span></div>' +
-      '      <div class="trace-opts">' +
-      '        <label class="chk"><input type="checkbox" id="chk-thinking"' + (ui.showThinking ? ' checked' : '') + '> 显示思考</label>' +
-      '        <label class="chk"><input type="checkbox" id="chk-args"' + (ui.showArgs ? ' checked' : '') + '> 工具参数</label>' +
-      '        <label class="chk"><input type="checkbox" id="chk-results"' + (ui.showResults ? ' checked' : '') + '> 工具结果</label>' +
-      '        <label class="chk"><input type="checkbox" id="chk-inject"' + (ui.hideInjected ? ' checked' : '') + '> 折叠系统注入</label>' +
-      '      </div>' +
-      '      <div class="turn-grid" id="turn-grid"></div>' +
-      '      <div class="trace-foot">' +
-      '        <div class="grad-legend"><span>起</span><i></i><span>终</span><em>紫=思考 · 红=工具 · 蓝=回复</em></div>' +
-      '        <label class="chk"><input type="checkbox" id="chk-only"' + (ui.onlyCurrentTurn ? ' checked' : '') + '> 只看当前轮</label>' +
-      '        <span class="pane-sub" style="margin-left:auto">共 ' + tr.turns.length + ' 轮 · ' + c.steps + ' 步</span>' +
-      '      </div>' +
-      '    </section>' +
       '  </div>' +
-
-      '  <div class="grid-bottom">' +
-      '    <section class="card pane">' +
-      '      <div class="tabs" id="tabs">' +
-      '        <button class="tab' + (ui.tab === 'params' ? ' active' : '') + '" data-tab="params">推理参数</button>' +
-      '        <button class="tab' + (ui.tab === 'tools' ? ' active' : '') + '" data-tab="tools">工具统计</button>' +
-      '        <button class="tab' + (ui.tab === 'detail' ? ' active' : '') + '" data-tab="detail">步骤详情</button>' +
-      '      </div>' +
-      '      <div class="tab-body" id="tab-body"></div>' +
-      '    </section>' +
-      '    <section class="card pane">' +
-      '      <div class="pane-head"><h3>本次产出</h3><span class="pane-sub" id="output-sub"></span></div>' +
-      '      <div class="output-box" id="output-box"></div>' +
-      '      <div class="btn-row">' +
-      '        <button class="btn" id="btn-copy-md">复制 Markdown</button>' +
-      '        <button class="btn" id="btn-export-md">导出 Markdown</button>' +
-      '        <button class="btn" id="btn-export-png">导出轨迹 PNG</button>' +
-      (OFFLINE ? '' : '<button class="btn primary" id="btn-export-html">导出离线 HTML</button>') +
-      '      </div>' +
-      '    </section>' +
-      '  </div>' +
-      '</main>'
+      '  <aside class="hero-side">' +
+      '    <button class="thumb" data-img="__trace__" data-img-title="' + esc(s.title + ' · ' + t('overviewTag')) + '" title="' + esc(t('mediaOpen')) + '">' +
+      '      <span class="thumb-tag">' + t('overviewTag') + ' · ' + c.turns + ' ' + t('unitTurns') + ' / ' + c.steps + ' ' + t('unitSteps') + '</span>' +
+      (state.thumbUrl ? '<img src="' + state.thumbUrl + '" alt="' + esc(t('thumbAlt')) + '">' : '<span class="thumb-empty">' + t('ovEmpty') + '</span>') +
+      '      <span class="thumb-link">' + t('overviewLink') + ' ↗</span>' +
+      '    </button>' +
+      '  </aside>' +
+      '</section>'
     );
   }
 
-  function cacheEls() {
-    state.els = {
-      conv: $('#conv'),
-      convCounter: $('#conv-counter'),
-      wave: $('#wave'),
-      waveWrap: $('#wave-wrap'),
-      marker: $('#wave-marker'),
-      turnGrid: $('#turn-grid'),
-      tabBody: $('#tab-body'),
-      tabs: $('#tabs'),
-      outputBox: $('#output-box'),
-      outputSub: $('#output-sub'),
-      clockNow: $('#clock-now'),
-      clockTotal: $('#clock-total'),
-      playBtn: $('#btn-play'),
-      liveBadge: $('#live-badge'),
-    };
+  let _catCache = null;
+  function modelCounts() {
+    if (!state.model) return { all: 0, dialog: 0, thinking: 0, command: 0, file: 0, tool: 0, media: 0, failed: 0 };
+    return (_catCache && _catCache.entries === state.model.entries.length) ? _catCache.c : (_catCache = { entries: state.model.entries.length, c: countsOf(state.model.entries) }).c;
+  }
+  const countCmd = () => modelCounts().command;
+  const countFiles = () => modelCounts().file;
+  const countTool = () => modelCounts().tool;
+  const countMedia = () => modelCounts().media;
+
+  function noticeHtml() {
+    return (
+      '<div class="notice">' +
+      '<span class="notice-ico">' + SVG.info + '</span>' +
+      '<div class="notice-text">' + t('notice') + ' <button class="hlink inline" id="btn-source">' + t('sourceLink') + '</button></div>' +
+      '</div>'
+    );
   }
 
-  function renderSession() {
-    if (!state.trace) return;
-    app.innerHTML = sessionHtml();
-    cacheEls();
-    state.visCount = visibleCount(ui.t);
-    renderConv();
-    renderTrace();
-    renderTabs();
-    renderOutput();
-    updateClock();
-    drawWave();
-    drawMarker();
-    updatePlayBtn();
-    // 打开即「回放完成」态：直接停在最新内容
-    if (state.els.conv && ui.t >= state.total - 0.5 && !ui.onlyCurrentTurn) {
-      state.els.conv.scrollTop = state.els.conv.scrollHeight;
-    }
-  }
-
-  // ============================================================
-  //  渲染：原始对话（左卡）
-  // ============================================================
-  function renderUser(turn) {
-    const u = turn.user;
-    let h = '<div class="turn-user">';
-    h += '<div class="who"><span class="who-tag">你</span><span>' + fmtDate(u.at) + '</span><span>· 第 ' + turn.index + ' 轮</span></div>';
-    h += '<div class="bubble">' + mdLite(u.text || '（空消息）') + '</div>';
-    if (u.hasInjected) {
-      if (ui.hideInjected) {
-        h +=
-          '<details class="inj"><summary>系统注入 · ' + fmtNum(u.injectedChars) + ' 字 · 已折叠（点开看前 ' + u.injected.length + ' 字预览）</summary>' +
-          '<pre>' + esc(u.injected) + ' …</pre></details>';
-      } else {
-        h +=
-          '<div class="inj-open"><div class="inj-cap">系统注入 · ' + fmtNum(u.injectedChars) + ' 字 · 已展开预览</div>' +
-          '<pre>' + esc(u.injected) + ' …</pre></div>';
-      }
-    }
-    h += '</div>';
-    return h;
-  }
-
-  function renderStep(s, activeIdx) {
-    if (s.kind === 'thinking' && !ui.showThinking) return '';
-    const active = s.index === activeIdx ? ' is-active' : '';
-
-    if (s.kind === 'thinking') {
-      const dur = s.durationMs >= 1000 ? ' · ' + fmtDur(s.durationMs) : '';
-      return (
-        '<div class="step st-thinking' + active + '" data-step="' + s.index + '">' +
-        '  <div class="st-label"><span class="st-ico">✦</span>思考' + dur + '</div>' +
-        '  <div class="st-text">' + mdLite(clip(s.text, ui.thinkingChars)) + '</div>' +
-        '</div>'
-      );
-    }
-
-    if (s.kind === 'tool') {
-      const t = s.tool || {};
-      const st = t.status || 'ok';
-      const args = ui.showArgs && t.argsText ? esc(clip(t.argsText.replace(/\s+/g, ' '), ui.argsChars)) : '';
-      const ms = st === 'running' ? '运行中…' : fmtDur(s.durationMs);
-      let res = '';
-      if (ui.showResults && t.resultText) {
-        const body = clip(t.resultText, ui.resultChars);
-        res = '<div class="tresult">' + esc(body) + (t.resultText.length > ui.resultChars && ui.resultChars > 0 ? '\n…' : '') + '</div>';
-      }
-      return (
-        '<div class="step st-tool' + active + '" data-step="' + s.index + '">' +
-        '  <div class="tool-row"><span class="tdot ' + esc(st) + '"></span>' +
-        '    <span class="tname">' + esc(t.name || 'tool') + '</span>' +
-        '    <span class="targs">' + args + '</span>' +
-        '    <span class="tms">' + ms + '</span></div>' +
-        res +
-        '</div>'
-      );
-    }
-
-    if (s.kind === 'reply') {
-      return '<div class="step st-reply' + active + '" data-step="' + s.index + '">' + mdLite(s.text) + '</div>';
-    }
-    return '<div class="step st-note' + active + '" data-step="' + s.index + '">' + esc(s.text) + '</div>';
-  }
-
-  const CONV_WINDOW = 350;
-
-  function renderConv() {
-    const el = state.els.conv;
-    const tr = state.trace;
-    if (!el || !tr) return;
-
-    const only = ui.onlyCurrentTurn && ui.onlyTurn != null;
-    const prevTop = el.scrollTop;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
-
-    const vc = visibleCount(ui.t);
-    const current = ui.t >= state.total - 0.5 ? -1 : vc - 1;
-    const activeIdx = ui.selected >= 0 ? ui.selected : current;
-
-    // 先把「此刻该出现的条目」按顺序摊平：用户气泡 + 步骤
-    const items = [];
-    for (const turn of tr.turns) {
-      if (only && turn.index !== ui.onlyTurn) continue;
-      const showUser = !!turn.user && (only || ui.t >= turn.rel || !turn.steps.length);
-      if (showUser) items.push({ kind: 'user', turn });
-      for (const s of turn.steps) {
-        if (!only && s.rel > ui.t) break;
-        items.push({ kind: 'step', step: s });
-      }
-    }
-
-    // 超长会话只渲染最近一段，避免一次性塞几千个节点；选中项永远在窗口内
-    let start = 0;
-    const clipped = !only && !state.expandAll && items.length > CONV_WINDOW;
-    if (clipped) {
-      start = items.length - CONV_WINDOW;
-      if (ui.selected >= 0) {
-        const selPos = items.findIndex((it) => it.kind === 'step' && it.step.index === ui.selected);
-        if (selPos >= 0 && selPos < start) start = Math.max(0, selPos - 12);
-      }
-    }
-
-    let html = '';
-    if (start > 0) {
-      const hidden = items.slice(0, start).filter((it) => it.kind === 'step').length;
+  function railHtml() {
+    const m = state.model;
+    const allActive = state.viewMode === 'list' && state.scope === 'all';
+    let html = '<aside class="rail"><div class="rail-h">' + t('railTitle') + '</div>';
+    html +=
+      '<button class="rail-item' + (allActive ? ' active' : '') + '" data-rail="all">' +
+      '<span class="rail-badge all">' + t('railAllBadge') + '</span>' +
+      '<span class="rail-name">' + t('allRecords') + '</span><i>' + m.entries.length + '</i></button>';
+    for (const g of m.groups) {
+      const active = state.viewMode === 'list' && state.scope === g.index;
+      const q = g.turn.user ? oneL(g.turn.user.text || '', 9) : '';
       html +=
-        '<button class="conv-more" data-action="expand-all">↑ 前面还有 ' + hidden + ' 步已折叠（共 ' + items.length + ' 项）· 点击展开全部</button>';
+        '<button class="rail-item' + (active ? ' active' : '') + '" data-rail="' + g.index + '">' +
+        '<span class="rail-badge">' + g.letter + '</span>' +
+        '<span class="rail-name">' + t('turnN', { n: g.index }) + (q ? ' · ' + esc(q) : '') + '</span><i>' + g.entries.length + '</i></button>';
     }
-    for (let i = start; i < items.length; i++) {
-      const it = items[i];
-      html += it.kind === 'user' ? renderUser(it.turn) : renderStep(it.step, activeIdx);
-    }
-
-    el.innerHTML = html || '<div class="empty-conv">…还停在开场之前。按 ▶ 从头回放，或拖动下方时间轴定位。</div>';
-
-    if (ui.playing && nearBottom) el.scrollTop = el.scrollHeight;
-    else el.scrollTop = prevTop;
+    html += '<div class="rail-sep"></div>';
+    html +=
+      '<button class="rail-link' + (state.viewMode === 'tech' ? ' active' : '') + '" data-view="tech"><span class="rl-ico">' + SVG.tech + '</span>' + t('techTitle') + '<i>' + m.entries.length + '</i></button>' +
+      '<button class="rail-link' + (state.viewMode === 'files' ? ' active' : '') + '" data-view="files"><span class="rl-ico">' + SVG.folder + '</span>' + t('filesTitle') + '<i>' + m.files.length + '</i></button>' +
+      '<p class="rail-note">' + t('railNote') + '</p>' +
+      '</aside>';
+    return html;
   }
 
-  function scrollToStep(index) {
-    const el = state.els.conv;
-    if (!el) return;
-    const node = el.querySelector('[data-step="' + index + '"]');
-    if (!node) return;
-    const top = node.offsetTop;
-    const h = node.offsetHeight;
-    if (top < el.scrollTop + 6 || top + h > el.scrollTop + el.clientHeight - 6) {
-      el.scrollTop = Math.max(0, top - el.clientHeight / 2 + h / 2);
+  function chipsHtmlInner(v) {
+    const cats = ['all', 'dialog', 'thinking', 'command', 'file', 'tool', 'media', 'failed'];
+    let html = '<div class="chips">';
+    for (const c of cats) {
+      if (c === 'failed' && v.counts.failed === 0) continue;
+      const label = t('cat' + cap(c));
+      html += '<button class="chip' + (state.cat === c ? ' active' : '') + '" data-cat="' + c + '">' + label + ' <b>' + v.counts[c] + '</b></button>';
     }
+    html += '</div><span class="result-count">' + v.list.length + ' / ' + v.total + ' ' + t('unitEntries') + '</span>';
+    return html;
   }
 
-  // ============================================================
-  //  渲染：思考轨迹（右卡）
-  // ============================================================
-  function sparkSvg(turn) {
-    const steps = turn.steps || [];
-    const n = steps.length;
-    if (!n) return '<div class="tc-empty">这一轮没有步骤</div>';
-    const W = 220;
-    const H = 56;
-    const padX = 9;
-    const base = 49;
-    const top = 6;
-    const pts = steps.map((s, i) => {
-      const x = n === 1 ? W / 2 : padX + ((W - padX * 2) * i) / (n - 1);
-      return [x, base - levelOf(s) * (base - top), s];
-    });
-    let d = '';
-    for (let i = 0; i < pts.length; i++) {
-      d += (i ? ' L ' : 'M ') + pts[i][0].toFixed(1) + ' ' + pts[i][1].toFixed(1);
-    }
-    const gid = 'sg' + turn.index;
-    const dots = pts
-      .map(([x, y, s]) => {
-        const r = s.index === ui.selected ? 3.2 : 2.4;
-        return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r + '" fill="' + colorOf(s) + '" stroke="#fff" stroke-width="0.9"/>';
-      })
-      .join('');
+  function allVisibleExpanded() {
+    const keys = computeView().list.slice(0, state.limit).map((e) => e.key);
+    return keys.length > 0 && keys.every((k) => state.expanded.has(k));
+  }
+  function expandAllLabel() {
+    return allVisibleExpanded() ? t('collapseAll') : t('expandAll');
+  }
+
+  function listAreaHtml() {
+    const v = computeView();
     return (
-      '<svg class="tc-spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' +
-      '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="0">' +
-      '<stop offset="0" stop-color="#7c5cfc"/><stop offset="0.55" stop-color="#b765c4"/><stop offset="1" stop-color="#e5484d"/>' +
-      '</linearGradient></defs>' +
-      '<line x1="' + padX + '" y1="' + (base + 2) + '" x2="' + (W - padX) + '" y2="' + (base + 2) + '" stroke="#edf0f4" stroke-width="1" vector-effect="non-scaling-stroke"/>' +
-      '<path d="' + d + '" fill="none" stroke="url(#' + gid + ')" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
-      dots +
-      '</svg>'
+      '<div class="toolbar">' +
+      '<div class="searchbox"><span class="sb-ico">' + SVG.search + '</span>' +
+      '<input id="search" type="search" placeholder="' + esc(t('searchPh')) + '" value="' + esc(state.q) + '" autocomplete="off" spellcheck="false">' +
+      '<kbd>/</kbd></div>' +
+      '<button class="btn" id="btn-expand-all">' + expandAllLabel() + '</button>' +
+      '</div>' +
+      '<div class="chips-row" id="chips-row">' + chipsHtmlInner(v) + '</div>' +
+      '<div id="list">' + listHtml() + '</div>'
     );
   }
 
-  function turnCardHtml(turn) {
-    const chips = [];
-    for (const s of turn.steps) {
-      if (s.kind === 'thinking') {
-        if (ui.showThinking) chips.push('<span class="tchip thinking">思</span>');
-      } else if (s.kind === 'tool') {
-        chips.push('<span class="tchip tool' + (s.tool && s.tool.ok === false ? ' err' : '') + '">' + esc(s.tool ? s.tool.name : 'tool') + '</span>');
-      } else if (s.kind === 'reply') {
-        chips.push('<span class="tchip reply">答</span>');
+  function groupHeadHtml(g, listCount) {
+    const tot = g.entries.length;
+    const first = g.entries[0];
+    const last = g.entries[tot - 1];
+    const startAt = first.at;
+    const endAt = last.at + (last.durationMs || 0);
+    const q = g.turn.user ? oneL(g.turn.user.text || '', 76) : '—';
+    const desc = t('groupDesc', { q, steps: tot, dur: fmtDur(g.turn.durationMs || 0) });
+    return (
+      '<div class="group-head">' +
+      '<span class="gh-letter">' + g.letter + '</span>' +
+      '<h2 class="gh-title">' + t('turnN', { n: g.index }) + '</h2>' +
+      '<span class="gh-range">' + fmtTime(startAt) + ' – ' + fmtTime(endAt) + ' · ' + listCount + ' / ' + tot + ' ' + t('unitEntries') + '</span>' +
+      '</div>' +
+      '<p class="group-desc">' + esc(desc) + '</p>'
+    );
+  }
+
+  function listHtml() {
+    const v = computeView();
+    const list = v.list;
+    if (!list.length) return '<div class="empty">' + t('listEmpty') + '</div>';
+
+    const byGroup = new Map();
+    for (const e of list) {
+      if (!byGroup.has(e.group.index)) byGroup.set(e.group.index, []);
+      byGroup.get(e.group.index).push(e);
+    }
+    let html = '';
+    let rendered = 0;
+    for (const g of state.model.groups) {
+      const ge = byGroup.get(g.index);
+      if (!ge || !ge.length) continue;
+      html += '<section class="group" data-group="' + g.index + '">' + groupHeadHtml(g, ge.length) + '<div class="entries">';
+      for (const e of ge) {
+        if (rendered >= state.limit) break;
+        html += entryHtml(e);
+        rendered++;
       }
+      html += '</div></section>';
+      if (rendered >= state.limit) break;
     }
-    let chipHtml = chips.slice(0, 14).join('');
-    if (chips.length > 14) chipHtml += '<span class="tchip more">+' + (chips.length - 14) + '</span>';
-    const active = ui.onlyTurn === turn.index ? ' active' : '';
+    const remaining = list.length - rendered;
+    if (remaining > 0) {
+      html += '<div class="more-row"><button class="btn" id="btn-more">' + t('showMore') + ' · ' + remaining + ' ' + t('unitEntries') + '</button></div>';
+    }
+    return html;
+  }
+
+  function tagClassOf(e) {
+    return e.kind;
+  }
+  function tagLabelOf(e) {
+    const map = { user: 'tagUser', reply: 'tagReply', thinking: 'tagThinking', command: 'tagCommand', file: 'tagFile', tool: 'tagTool', media: 'tagMedia', note: 'tagNote' };
+    return t(map[e.kind] || 'tagTool');
+  }
+
+  function entryHtml(e) {
+    const open = state.expanded.has(e.key);
+    const marked = state.marked.has(e.key);
+    const meta = metaOf(e);
     return (
-      '<div class="turn-card' + active + '" data-turn="' + turn.index + '">' +
-      '  <div class="tc-head"><span class="tc-title">第 ' + turn.index + ' 轮' + (turn.user ? '' : ' · 开场') + '</span>' +
-      '    <span class="tc-sub">' + turn.counts.steps + ' 步 · ' + fmtDur(turn.durationMs) + '</span></div>' +
-      sparkSvg(turn) +
-      '  <div class="tc-steps">' + chipHtml + '</div>' +
-      '</div>'
+      '<article class="entry' + (open ? ' open' : '') + (marked ? ' marked' : '') + '" data-key="' + e.key + '" id="e-' + e.key + '">' +
+      '  <div class="e-row">' +
+      '    <button class="eye' + (marked ? ' on' : '') + '" data-mark="' + e.key + '" title="' + esc(marked ? t('markOn') : t('markOff')) + '" aria-pressed="' + marked + '">' + (marked ? SVG.eyeOff : SVG.eye) + '</button>' +
+      '    <span class="e-code">' + e.key + '</span>' +
+      '    <span class="tag tag-' + tagClassOf(e) + '">' + tagLabelOf(e) + '</span>' +
+      '    <span class="e-sum">' + esc(summaryOf(e)) + '</span>' +
+      '    <span class="e-meta">' + esc(meta) + (e.failed ? '<span class="fail-dot" title="' + esc(t('statusFail')) + '"></span>' : '') + '</span>' +
+      '    <span class="chev">' + SVG.chev + '</span>' +
+      '  </div>' +
+      (open ? '<div class="e-body">' + bodyHtml(e) + '</div>' : '') +
+      '</article>'
     );
   }
 
-  function renderTrace() {
-    const el = state.els.turnGrid;
-    if (!el || !state.trace) return;
-    let turns = state.trace.turns;
-    if (ui.onlyCurrentTurn && ui.onlyTurn != null) turns = turns.filter((t) => t.index === ui.onlyTurn);
-    el.innerHTML = turns.map(turnCardHtml).join('') || '<div class="tab-empty">没有可展示的轮次。</div>';
+  function explainHtml(e) {
+    return '<details class="expl"><summary>' + t('expandExplain') + '</summary><p>' + esc(explainFor(e)) + '</p></details>';
   }
 
-  // ============================================================
-  //  渲染：左下 tabs
-  // ============================================================
-  function toolStats() {
-    const map = new Map();
-    for (const s of state.flat) {
-      if (s.kind !== 'tool' || !s.tool) continue;
-      const name = s.tool.name || 'tool';
-      const o = map.get(name) || { name, count: 0, ms: 0, err: 0 };
-      o.count++;
-      o.ms += s.durationMs || 0;
-      if (s.tool.ok === false) o.err++;
-      map.set(name, o);
-    }
-    return Array.from(map.values()).sort((a, b) => b.count - a.count || b.ms - a.ms);
+  function mediaUrl(e) {
+    return '/api/media/' + encodeURIComponent(state.trace.session.id) + '?path=' + encodeURIComponent(e.media);
   }
 
-  function paramsHtml() {
-    const rows = [
-      ['thinkingChars', '思考显示字数', 100, 2000, 50],
-      ['argsChars', '工具参数截断', 80, 2000, 20],
-      ['resultChars', '工具结果截断', 0, 4000, 100],
-    ];
+  function footHtml(e) {
+    const rec = JSON.stringify(rawRecord(e), null, 2);
+    const href = '#/s/' + encodeURIComponent(state.trace.session.id) + '/' + e.key;
     return (
-      '<div class="params">' +
-      rows
-        .map(
-          ([key, label, min, max, step]) =>
-            '<div class="param-row">' +
-            '<div class="pr-top"><span class="pr-label">' + label + '</span><span class="pr-val" id="val-' + key + '">' + ui[key] + '</span></div>' +
-            '<input type="range" class="range" data-param="' + key + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + ui[key] + '">' +
-            '</div>'
-        )
-        .join('') +
-      '<p class="param-note">只影响展示时的剪裁长度，不改写原始记录；点开任意一步可在「步骤详情」看全文。</p>' +
-      '</div>'
+      '<div class="entry-foot">' +
+      '<button class="mini-link" data-fields="' + e.key + '">' + t('fields') + '</button>' +
+      '<span class="flex"></span>' +
+      '<button class="mini-link" data-copy="' + e.key + '">' + t('copy') + '</button>' +
+      '<a class="mini-link" href="' + href + '" data-anchor="' + e.key + '">' + e.key + ' ↗</a>' +
+      '</div>' +
+      '<pre class="raw-json" data-raw="' + e.key + '" hidden>' + esc(rec) + '</pre>'
     );
   }
 
-  function toolsHtml() {
-    const stats = toolStats();
-    if (!stats.length) return '<div class="tab-empty">这次会话里还没有工具调用。</div>';
-    const totalCount = stats.reduce((a, s) => a + s.count, 0);
-    const totalMs = stats.reduce((a, s) => a + s.ms, 0);
-    const totalErr = stats.reduce((a, s) => a + s.err, 0);
-    const max = Math.max.apply(null, stats.map((s) => s.count));
-    return (
-      '<div class="tools-sum"><b>' + totalCount + '</b> 次调用 · 共 <b>' + fmtDur(totalMs) + '</b>' +
-      (totalErr ? ' · <span class="err">' + totalErr + ' 次失败</span>' : '') + '</div>' +
-      '<div class="tools-list">' +
-      stats
-        .map(
-          (s) =>
-            '<div class="tool-stat">' +
-            '<div class="ts-top"><span class="ts-name">' + esc(s.name) + '</span>' +
-            '<span class="ts-n">' + s.count + ' 次 · ' + fmtDur(s.ms) + (s.err ? ' · <span class="err">' + s.err + ' 失败</span>' : '') + '</span></div>' +
-            '<div class="ts-bar"><i style="width:' + Math.max(4, Math.round((s.count / max) * 100)) + '%"></i></div>' +
-            '</div>'
-        )
-        .join('') +
-      '</div>'
-    );
-  }
-
-  function detailHtml() {
-    const s = state.flat[ui.selected];
-    if (!s) {
-      return '<div class="tab-empty">点击左侧对话里的任意一步（或右侧轮次卡里的节点），这里显示它的完整原文：思考全文 / 工具参数与结果 / 回复全文。</div>';
-    }
-    const kindLabel = { thinking: '思考', tool: '工具 · ' + (s.tool ? s.tool.name : ''), reply: '回复', note: '备注' }[s.kind] || s.kind;
-    const okLabel = s.kind === 'tool' ? (s.tool.status === 'running' ? '运行中' : s.tool.ok === false ? '失败' : '成功') : '';
-    const meta =
-      '#' + s.n + ' · 第 ' + s.turnIndex + ' 轮 · 耗时 ' + fmtDur(s.durationMs) +
-      (s.chars ? ' · ' + fmtNum(s.chars) + ' 字' : '') +
-      (okLabel ? ' · ' + okLabel : '');
-
-    let body;
-    if (s.kind === 'tool') {
-      const t = s.tool;
-      body =
-        '<div class="dt-sec">参数</div><pre class="dt-pre">' + esc(t.argsText || '（无）') + '</pre>' +
-        '<div class="dt-sec">结果' + (t.resultText ? '<span>' + fmtNum(t.resultChars) + ' 字</span>' : '') + '</div>' +
-        '<pre class="dt-pre">' + esc(t.status === 'running' ? '（尚未返回）' : t.resultText || '（无输出）') + '</pre>';
+  function bodyHtml(e) {
+    const parts = [];
+    if (e.kind === 'user') {
+      parts.push('<div class="md body-text">' + mdLite(e.user.text || '') + '</div>');
+      if (e.user.hasInjected) {
+        parts.push(
+          '<button class="mini-link reveal" data-toggle-inj="' + e.key + '">' + t('revealPrompt') + ' <span class="muted">· ' + t('promptInjected', { n: fmtNum(e.user.injectedChars) }) + '</span></button>'
+        );
+        parts.push('<pre class="inj-pre" data-inj="' + e.key + '" hidden>' + esc(e.user.injected) + ' …</pre>');
+      }
+    } else if (e.kind === 'thinking') {
+      parts.push('<div class="md body-text think-text">' + mdLite((e.step && e.step.text) || '') + '</div>');
+    } else if (e.kind === 'reply' || e.kind === 'note') {
+      parts.push('<div class="md body-text">' + mdLite((e.step && e.step.text) || '') + '</div>');
     } else {
-      body = '<pre class="dt-pre">' + esc(s.text) + '</pre>';
-    }
-    return (
-      '<div class="detail">' +
-      '<div class="dt-head"><span class="dt-kind ' + s.kind + '">' + esc(kindLabel) + '</span><span class="dt-meta">' + esc(meta) + '</span></div>' +
-      body +
-      '</div>'
-    );
-  }
-
-  function renderTabs() {
-    if (!state.trace) return;
-    const tabs = state.els.tabs;
-    if (tabs) {
-      $$('.tab', tabs).forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
-    }
-    const body = state.els.tabBody;
-    if (!body) return;
-    if (ui.tab === 'tools') body.innerHTML = toolsHtml();
-    else if (ui.tab === 'detail') body.innerHTML = detailHtml();
-    else body.innerHTML = paramsHtml();
-  }
-
-  // ============================================================
-  //  渲染：右下产出
-  // ============================================================
-  function lastReply() {
-    for (let i = state.flat.length - 1; i >= 0; i--) {
-      if (state.flat[i].kind === 'reply') return state.flat[i];
-    }
-    return null;
-  }
-
-  function renderOutput() {
-    if (!state.trace) return;
-    const el = state.els.outputBox;
-    const sub = state.els.outputSub;
-    if (sub) sub.textContent = state.trace.session.counts.turns + ' 轮 · ' + state.trace.session.counts.steps + ' 步 · 最后回复';
-    if (!el) return;
-    const last = lastReply();
-    el.innerHTML = last
-      ? mdLite(clip(last.text, 900)) + (last.text.length > 900 ? ' …' : '')
-      : '<span class="muted">这次会话还没有最终文字回复（可能仍在进行中）。</span>';
-  }
-
-  // ============================================================
-  //  波形 / 游标 / 时钟
-  // ============================================================
-  function rrPath(g, x, y, w, h, r) {
-    g.beginPath();
-    if (typeof g.roundRect === 'function') {
-      g.roundRect(x, y, w, h, r);
-      return;
-    }
-    r = Math.min(r, w / 2, h / 2);
-    g.moveTo(x + r, y);
-    g.arcTo(x + w, y, x + w, y + h, r);
-    g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r);
-    g.arcTo(x, y, x + w, y, r);
-    g.closePath();
-  }
-
-  function drawWave() {
-    const cv = state.els.wave;
-    if (!cv || !cv.parentElement) return;
-    const dpr = window.devicePixelRatio || 1;
-    const w = Math.max(240, cv.parentElement.clientWidth || 320);
-    const h = 56;
-    const pw = Math.round(w * dpr);
-    const ph = Math.round(h * dpr);
-    if (cv.width !== pw || cv.height !== ph) {
-      cv.width = pw;
-      cv.height = ph;
-    }
-    const g = cv.getContext('2d');
-    if (!g) return;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
-    const flat = state.flat;
-    if (!flat.length) return;
-    const total = state.total || 1;
-    for (const s of flat) {
-      const x0 = (s.rel / total) * w;
-      const x1 = ((s.rel + s.dur) / total) * w;
-      const bw = Math.max(2, x1 - x0 - 1);
-      let bh;
-      if (s.kind === 'thinking') bh = 16 + Math.min(24, Math.log2(1 + (s.chars || 0) / 60) * 5);
-      else if (s.kind === 'tool') bh = 20 + Math.min(20, Math.log2(1 + (s.durationMs || 0) / 400) * 3.4);
-      else if (s.kind === 'reply') bh = 28;
-      else bh = 10;
-      bh = Math.min(44, bh);
-      const y = h - 6 - bh;
-      g.globalAlpha = s.rel <= ui.t + 0.001 ? 1 : 0.2;
-      g.fillStyle = colorOf(s);
-      rrPath(g, x0, y, bw, bh, Math.min(3, bw / 2));
-      g.fill();
-    }
-    g.globalAlpha = 1;
-  }
-
-  function drawMarker() {
-    const m = state.els.marker;
-    const wrap = state.els.waveWrap;
-    if (!m || !wrap) return;
-    const w = wrap.clientWidth || 0;
-    const ratio = state.total > 0 ? Math.max(0, Math.min(1, ui.t / state.total)) : 0;
-    m.style.left = Math.round(ratio * w) + 'px';
-  }
-
-  function updateClock() {
-    const el = state.els;
-    if (el.clockNow) el.clockNow.textContent = fmtClock(ui.t);
-    if (el.clockTotal) el.clockTotal.textContent = fmtClock(state.total);
-    if (el.convCounter) {
-      const n = state.flat.length;
-      if (!n) {
-        el.convCounter.textContent = '无步骤';
-      } else if (ui.onlyCurrentTurn && ui.onlyTurn != null) {
-        const t = state.turnByIndex.get(ui.onlyTurn);
-        el.convCounter.textContent = '只看第 ' + ui.onlyTurn + ' 轮 · ' + (t ? t.steps.length : 0) + ' 步';
+      const tool = e.tool || {};
+      const st = tool.status === 'running' ? 'running' : tool.ok === false ? 'fail' : 'ok';
+      const cwd = (state.trace && state.trace.session.cwd) || '';
+      parts.push(
+        '<div class="meta-line"><span class="st ' + st + '">' + t('status' + cap(st)) + '</span>' +
+          '<span class="dot-sep">·</span>' + esc(fmtDur(e.durationMs)) +
+          (cwd ? '<span class="dot-sep">·</span><span class="cwd">' + esc(cwd) + '</span>' : '') +
+          '</div>'
+      );
+      if (e.kind === 'command') {
+        const a = tool.args && typeof tool.args === 'object' ? tool.args : {};
+        const cmd = a.command || a.cmd || tool.argsText || '';
+        parts.push('<div class="term"><div class="term-cap">' + t('cmdCap') + '</div><pre class="term-code">$ ' + esc(cmd) + '</pre></div>');
       } else {
-        const vc = visibleCount(ui.t);
-        if (vc >= n) {
-          el.convCounter.textContent = '全部 ' + n + ' 步 · 回放完成';
-        } else {
-          const cur = state.flat[Math.max(0, vc - 1)];
-          el.convCounter.textContent = (cur ? '第 ' + cur.turnIndex + ' 轮' : '') + ' · ' + vc + '/' + n + ' 步' + (ui.playing ? ' · 播放中' : '');
+        parts.push('<div class="term"><div class="term-cap plain">' + t('argsCap') + ' · ' + esc(tool.name || 'tool') + '</div><pre class="term-code">' + esc(tool.argsText || '—') + '</pre></div>');
+      }
+      parts.push(explainHtml(e));
+      if (e.kind === 'media' && e.media) {
+        if (OFFLINE) parts.push('<div class="media-na">' + t('mediaOffline') + ' · ' + esc(e.media) + '</div>');
+        else {
+          const u = mediaUrl(e);
+          parts.push(
+            '<div class="media-row"><button class="media-thumb" data-img="' + esc(u) + '" data-img-title="' + esc(e.media) + '" title="' + esc(t('mediaOpen')) + '">' +
+              '<img src="' + esc(u) + '" alt="' + esc(e.media) + '" loading="lazy"></button><span class="media-cap">' + esc(e.media) + '</span></div>'
+          );
         }
       }
-    }
-  }
-
-  function updatePlayBtn() {
-    if (state.els.playBtn) state.els.playBtn.textContent = ui.playing ? '⏸' : '▶';
-  }
-
-  // ============================================================
-  //  回放引擎
-  // ============================================================
-  let rafId = 0;
-  let lastTs = 0;
-
-  function startTick() {
-    if (rafId) return;
-    lastTs = 0;
-    rafId = requestAnimationFrame(tick);
-  }
-  function stopTick() {
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = 0;
-    lastTs = 0;
-  }
-
-  function tick(ts) {
-    if (!ui.playing) {
-      rafId = 0;
-      return;
-    }
-    if (!lastTs) lastTs = ts;
-    const dt = Math.min(150, ts - lastTs);
-    lastTs = ts;
-
-    let t = ui.t + dt * ui.speed;
-    const total = state.total;
-    if (t >= total) {
-      t = total;
-      ui.playing = false;
-    }
-    ui.t = t;
-
-    const vc = visibleCount(t);
-    if (vc !== state.visCount && (ts - state.lastConvTs > 70 || !ui.playing)) {
-      state.visCount = vc;
-      state.lastConvTs = ts;
-      renderConv();
-    }
-    updateClock();
-    drawMarker();
-    const bucket = Math.floor(t / 150);
-    if (bucket !== state.waveBucket) {
-      state.waveBucket = bucket;
-      drawWave();
-    }
-
-    if (ui.playing) {
-      rafId = requestAnimationFrame(tick);
-    } else {
-      rafId = 0;
-      if (visibleCount(ui.t) !== state.visCount) {
-        state.visCount = visibleCount(ui.t);
-        renderConv();
+      if (tool.resultText) {
+        parts.push(
+          '<div class="out-head"><span>' + t('outputCap') + '</span><span class="out-stat">' + fmtNum(tool.resultChars || tool.resultText.length) + ' ' + t('unitChars') + '</span></div>' +
+          '<div class="md out-md">' + mdLite(tool.resultText) + '</div>'
+        );
+      } else if (st !== 'running') {
+        parts.push('<div class="out-head"><span>' + t('outputCap') + '</span></div><div class="out-empty">' + t('noOutput') + '</div>');
       }
-      updatePlayBtn();
-      updateClock();
     }
+    parts.push(footHtml(e));
+    return parts.join('');
   }
 
-  function togglePlay() {
-    if (!state.flat.length) return;
-    if (!ui.playing && ui.t >= state.total - 1) {
-      ui.selected = -1;
-      ui.t = 0;
-      state.visCount = 0;
-      state.waveBucket = -1;
-      renderConv();
-      renderTabs();
-      drawWave();
-      drawMarker();
+  // ---------- 技术对照 / 文件视图 ----------
+  function techHtml() {
+    const tr = state.trace;
+    const s = tr.session;
+    const m = state.model;
+    const c = countsOf(m.entries);
+    // 工具聚合
+    const map = new Map();
+    for (const e of m.entries) {
+      if (!e.tool) continue;
+      const k = e.tool.name || 'tool';
+      const o = map.get(k) || { name: k, count: 0, ms: 0, fail: 0 };
+      o.count++;
+      o.ms += e.durationMs || 0;
+      if (e.failed) o.fail++;
+      map.set(k, o);
     }
-    ui.playing = !ui.playing;
-    if (ui.playing) {
-      // 在「只看这一轮」状态下按播放 = 从这一轮的开头回放，并退出只看模式
-      if (ui.onlyCurrentTurn && ui.onlyTurn != null) {
-        const turn = state.turnByIndex.get(ui.onlyTurn);
-        ui.onlyCurrentTurn = false;
-        syncOnlyCheckbox();
-        if (turn) {
-          ui.t = Math.min(state.total, turn.rel);
-          state.visCount = visibleCount(ui.t);
-          state.waveBucket = -1;
-        }
-        ui.selected = -1;
-        renderConv();
-        renderTrace();
-        renderTabs();
-        drawWave();
-        drawMarker();
-      } else if (ui.selected >= 0 && ui.tab !== 'detail') {
-        ui.selected = -1;
-        renderConv();
-        renderTabs();
-      }
-      startTick();
-    } else {
-      stopTick();
+    const stats = Array.from(map.values()).sort((a, b) => b.count - a.count || b.ms - a.ms);
+    const maxCount = Math.max(1, ...stats.map((x) => x.count));
+
+    const cards = [
+      [t('statEntries'), c.all],
+      [t('statThinking'), c.thinking],
+      [t('statCommands'), c.command],
+      [t('statFiles'), c.file],
+      [t('statTools'), c.tool],
+      [t('statMedia'), c.media],
+      [t('statFailed'), c.failed],
+      [t('statTurns'), c.turns != null ? s.counts.turns : m.groups.length],
+      [t('statSpan'), fmtDur(s.durationMs)],
+      [t('statModel'), s.model || '—'],
+      [t('statMarked'), state.marked.size],
+    ];
+    const statHtml = cards
+      .map(([k, v]) => '<div class="stat-card"><span>' + esc(k) + '</span><b>' + esc(String(v)) + '</b></div>')
+      .join('');
+
+    const toolRows = stats.length
+      ? '<div class="ttable">' +
+        '<div class="tt-row tt-head"><span>' + t('thTool') + '</span><span>' + t('thCount') + '</span><span>' + t('thTime') + '</span><span>' + t('thAvg') + '</span><span>' + t('thFail') + '</span><span></span></div>' +
+        stats
+          .map(
+            (x) =>
+              '<div class="tt-row"><span class="tt-name">' + esc(x.name) + '</span>' +
+              '<span class="tt-num"><b>' + x.count + '</b></span>' +
+              '<span class="tt-num">' + esc(fmtDur(x.ms)) + '</span>' +
+              '<span class="tt-num">' + esc(fmtDur(x.count ? x.ms / x.count : 0)) + '</span>' +
+              '<span class="tt-num' + (x.fail ? ' err' : '') + '">' + x.fail + '</span>' +
+              '<span class="tt-bar"><i style="width:' + Math.max(4, Math.round((x.count / maxCount) * 100)) + '%"></i></span></div>'
+          )
+          .join('') +
+        '</div>'
+      : '<div class="empty small">—</div>';
+
+    // 类型分布
+    const totalChars = m.entries.reduce((a, e) => a + (e.step && e.step.chars ? e.step.chars : 0) + (e.tool ? (e.tool.argsChars || 0) + (e.tool.resultChars || 0) : 0), 0);
+    const rowsByKind = ['user', 'reply', 'thinking', 'command', 'file', 'tool', 'media', 'note']
+      .map((kind) => {
+        const es = m.entries.filter((e) => e.kind === kind);
+        const chars = es.reduce((a, e) => a + (e.step && e.step.chars ? e.step.chars : 0) + (e.tool ? (e.tool.argsChars || 0) + (e.tool.resultChars || 0) : 0), 0);
+        return { kind, n: es.length, chars };
+      })
+      .filter((x) => x.n > 0);
+    const maxKind = Math.max(1, ...rowsByKind.map((x) => x.n));
+    const distHtml = rowsByKind.length
+      ? rowsByKind
+          .map(
+            (x) =>
+              '<div class="dist-row"><span class="tag tag-' + x.kind + '">' + t('tag' + cap(x.kind)) + '</span>' +
+              '<span class="dist-bar"><i class="bar-' + x.kind + '" style="width:' + Math.max(3, Math.round((x.n / maxKind) * 100)) + '%"></i></span>' +
+              '<span class="dist-num">' + x.n + ' · ' + fmtNum(x.chars) + ' ' + t('unitChars') + '</span></div>'
+          )
+          .join('') + '<p class="panel-note">' + fmtNum(totalChars) + ' ' + t('unitChars') + '</p>'
+      : '<div class="empty small">—</div>';
+
+    return (
+      '<div class="panel">' +
+      '<div class="panel-head"><h2>' + t('techTitle') + '</h2><button class="btn" id="btn-export-md">' + t('exportMd') + '</button></div>' +
+      '<div class="stat-grid">' + statHtml + '</div>' +
+      '<h3 class="ph3">' + t('toolTableTitle') + '</h3>' + toolRows +
+      '<h3 class="ph3">' + t('typeDistTitle') + '</h3>' + distHtml +
+      '</div>'
+    );
+  }
+
+  function filesHtml() {
+    const files = state.model.files;
+    let table;
+    if (!files.length) table = '<div class="empty">' + t('filesEmpty') + '</div>';
+    else {
+      table =
+        '<div class="ftable">' +
+        '<div class="ft-row ft-head"><span>' + t('fhPath') + '</span><span>' + t('fhOps') + '</span><span>' + t('fhCount') + '</span><span>' + t('fhLast') + '</span><span>' + t('fhHash') + '</span></div>' +
+        files
+          .map((f) => {
+            const ops = [];
+            if (f.r) ops.push(t('opRead') + ' ×' + f.r);
+            if (f.w) ops.push(t('opWrite') + ' ×' + f.w);
+            if (f.e) ops.push(t('opEdit') + ' ×' + f.e);
+            return (
+              '<div class="ft-row"><span class="ft-path" title="' + esc(f.path) + '">' + esc(shortenPath(f.path, 62)) + '</span>' +
+              '<span class="ft-ops">' + ops.map((o) => '<em>' + esc(o) + '</em>').join('') + '</span>' +
+              '<span class="ft-num">' + f.count + '</span>' +
+              '<span class="ft-last"><button class="mini-link" data-jump="' + f.lastKey + '">' + f.lastKey + ' →</button></span>' +
+              '<span class="ft-num muted">—</span></div>'
+            );
+          })
+          .join('') +
+        '</div>'
     }
-    updatePlayBtn();
-    updateClock();
+    return (
+      '<div class="panel">' +
+      '<div class="panel-head"><h2>' + t('filesTitle') + '</h2></div>' +
+      '<p class="panel-note">' + t('filesNote') + '</p>' +
+      table +
+      '</div>'
+    );
   }
 
-  function setTime(t) {
-    ui.t = Math.max(0, Math.min(state.total, t));
-    state.visCount = visibleCount(ui.t);
-    state.waveBucket = -1;
-    renderConv();
-    updateClock();
-    drawWave();
-    drawMarker();
+  function mainHtml() {
+    if (state.viewMode === 'tech') return techHtml();
+    if (state.viewMode === 'files') return filesHtml();
+    return listAreaHtml();
   }
 
-  function rewind() {
-    stopTick();
-    ui.playing = false;
-    ui.selected = -1;
-    ui.t = 0;
-    state.visCount = visibleCount(0);
-    state.waveBucket = -1;
-    renderConv();
-    renderTabs();
-    updateClock();
-    drawWave();
-    drawMarker();
-    updatePlayBtn();
-  }
-
-  function jumpToStep(index) {
-    const s = state.flat[index];
-    if (!s) return;
-    stopTick();
-    ui.playing = false;
-    ui.selected = index;
-    ui.t = Math.min(state.total, s.rel + s.dur);
-    ui.tab = 'detail';
-    state.visCount = visibleCount(ui.t);
-    state.waveBucket = -1;
-    renderConv();
-    renderTabs();
-    updateClock();
-    drawWave();
-    drawMarker();
-    updatePlayBtn();
-    scrollToStep(index);
-  }
-
-  function selectStep(index) {
-    const s = state.flat[index];
-    if (!s) return;
-    stopTick();
-    ui.playing = false;
-    // 已经在详情里看这一步 → 再点一次取消选中；否则（包括从别的 tab 点过来）都进入详情
-    if (ui.selected === index && ui.tab === 'detail') {
-      ui.selected = -1;
-      renderConv();
-      renderTabs();
-      updatePlayBtn();
-      return;
-    }
-    const end = Math.min(state.total, s.rel + s.dur);
-    if (ui.t < end) ui.t = end;
-    ui.selected = index;
-    ui.tab = 'detail';
-    state.visCount = visibleCount(ui.t);
-    state.waveBucket = -1;
-    renderConv();
-    renderTabs();
-    updateClock();
-    drawWave();
-    drawMarker();
-    updatePlayBtn();
-    scrollToStep(index);
-  }
-
-  function stepTo(dir) {
-    const n = state.flat.length;
-    if (!n) return;
-    let next;
-    if (ui.selected >= 0) next = ui.selected + dir;
-    else next = visibleCount(ui.t) - 1 + dir;
-    next = Math.max(0, Math.min(n - 1, next));
-    jumpToStep(next);
-  }
-
-  function syncOnlyCheckbox() {
-    const cb = document.getElementById('chk-only');
-    if (cb) cb.checked = ui.onlyCurrentTurn;
-  }
-
-  function selectTurn(index) {
-    const tr = state.turnByIndex.get(index);
-    if (!tr) return;
-    stopTick();
-    ui.playing = false;
-    if (ui.onlyTurn === index) {
-      ui.onlyTurn = null;
-      ui.onlyCurrentTurn = false;
-    } else {
-      // 点一轮 = 只看这一轮
-      ui.onlyTurn = index;
-      ui.onlyCurrentTurn = true;
-      ui.selected = -1;
-      ui.t = Math.min(state.total, tr.rel + tr.dur);
-    }
-    state.visCount = visibleCount(ui.t);
-    state.waveBucket = -1;
-    syncOnlyCheckbox();
-    renderConv();
-    renderTrace();
-    renderTabs();
-    updateClock();
-    drawWave();
-    drawMarker();
-    updatePlayBtn();
-  }
-
-  // ============================================================
-  //  进度 / 错误
-  // ============================================================
-  function showProgress(stage) {
-    let veil = document.getElementById('progress-veil');
-    if (!veil) {
-      veil = document.createElement('div');
-      veil.id = 'progress-veil';
-      veil.className = 'progress-veil';
-      document.body.appendChild(veil);
-    }
-    const s = Math.max(0, Math.min(4, stage));
-    const pct = PG_PCT[s];
-    veil.innerHTML =
-      '<div class="progress-card">' +
-      '  <div class="pg-title">正在解析会话 <span class="pg-pct">' + pct + '%</span></div>' +
-      '  <div class="pg-bar"><i style="width:' + pct + '%"></i></div>' +
-      '  <ol class="pg-steps">' +
-      PG_LABELS.map((lb, i) => '    <li class="' + (i < s ? 'done' : i === s ? 'active' : '') + '">' + lb + '</li>').join('') +
-      '  </ol>' +
-      '</div>';
-  }
-  function hideProgress() {
-    const v = document.getElementById('progress-veil');
-    if (v) v.remove();
-  }
-
-  function renderError(msg) {
-    state.view = 'session';
+  function renderRecord() {
+    if (!state.trace || !state.model) return;
+    const y = window.scrollY;
     app.innerHTML =
-      topbarHtml() +
-      '<main class="home">' +
-      '  <section class="card err-card">' +
-      '    <h2>打不开这个会话</h2>' +
-      '    <p>' + esc(msg || '未知错误') + '</p>' +
-      '    <button class="btn" id="btn-switch">返回会话列表</button>' +
-      '  </section>' +
+      topbarHtml('record') +
+      '<main class="record">' +
+      heroHtml() +
+      noticeHtml() +
+      '<div class="layout">' +
+      railHtml() +
+      '<section class="main" id="main">' + mainHtml() + '</section>' +
+      '</div>' +
       '</main>';
+    window.scrollTo(0, y);
+    applyZoom();
   }
 
-  // ============================================================
-  //  打开会话 / 实时跟随
-  // ============================================================
-  function closeWatch() {
-    if (state.es) {
-      try {
-        state.es.close();
-      } catch (e) {}
-      state.es = null;
+  function renderListArea() {
+    const v = computeView();
+    const chips = $('#chips-row');
+    const list = $('#list');
+    const btn = $('#btn-expand-all');
+    if (chips) chips.innerHTML = chipsHtmlInner(v);
+    if (list) list.innerHTML = listHtml();
+    if (btn) btn.textContent = expandAllLabel();
+  }
+
+  function applyZoom() {
+    try {
+      document.body.style.zoom = String(state.fontScale / 100);
+    } catch (e) {}
+  }
+
+  function setLang(lang) {
+    if (lang !== 'zh' && lang !== 'en') return;
+    state.lang = lang;
+    savePref('lang', lang);
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    if (state.view === 'record' && state.trace) {
+      renderRecord();
+      document.title = state.trace.session.title + ' · ' + t('docTitleRecord');
+    } else if (state.view === 'home') {
+      renderHome();
+    } else if (state.view === 'error') {
+      renderError(state.errMsg || '');
     }
   }
 
-  function setLiveBadge(on, text) {
-    const b = document.getElementById('live-badge');
-    if (!b) return;
-    b.className = 'live ' + (on ? 'on' : 'off');
-    b.textContent = text || (on ? '实时跟随' : '已结束');
+  // ============================================================
+  //  交互动作
+  // ============================================================
+  function toggleExpand(key) {
+    if (state.expanded.has(key)) state.expanded.delete(key);
+    else state.expanded.add(key);
+    renderListArea();
   }
 
-  function connectWatch(id) {
-    if (OFFLINE || typeof EventSource === 'undefined') return;
-    closeWatch();
-    const es = new EventSource('/api/watch/' + encodeURIComponent(id));
-    state.es = es;
-    es.onopen = () => setLiveBadge(true, '实时跟随');
-    es.onerror = () => setLiveBadge(false, '连接断开 · 重连中');
-    es.addEventListener('rev', async (e) => {
-      let rev = '';
-      try {
-        rev = (JSON.parse(e.data) || {}).rev || '';
-      } catch (err) {}
-      if (!rev || rev === ui.liveRev) return;
-      const first = !ui.liveRev;
-      ui.liveRev = rev;
-      if (first) {
-        setLiveBadge(true, '实时跟随');
-        return;
+  function toggleMark(key) {
+    if (state.marked.has(key)) state.marked.delete(key);
+    else state.marked.add(key);
+    // 顶栏计数
+    const sw = document.querySelector('.sw-text');
+    if (sw) sw.innerHTML = t('hideMarked') + ' <b>' + state.marked.size + '</b>';
+    if (state.hideMarked) renderListArea();
+    else {
+      const art = document.getElementById('e-' + key);
+      if (art) {
+        const marked = state.marked.has(key);
+        art.classList.toggle('marked', marked);
+        const eye = art.querySelector('.eye');
+        if (eye) {
+          eye.classList.toggle('on', marked);
+          eye.setAttribute('aria-pressed', String(marked));
+          eye.innerHTML = marked ? SVG.eyeOff : SVG.eye;
+          eye.title = marked ? t('markOn') : t('markOff');
+        }
       }
-      scheduleSync(id);
+    }
+  }
+
+  function toggleExpandAll() {
+    const keys = computeView().list.slice(0, state.limit).map((e) => e.key);
+    if (allVisibleExpanded()) keys.forEach((k) => state.expanded.delete(k));
+    else keys.forEach((k) => state.expanded.add(k));
+    renderListArea();
+  }
+
+  function focusEntry(key) {
+    if (!key || !state.model) return;
+    const e = state.model.byKey.get(key);
+    if (!e) return;
+    state.viewMode = 'list';
+    state.scope = 'all';
+    state.cat = 'all';
+    state.q = '';
+    state.hideMarked = false;
+    state.expanded.add(key);
+    const idx = state.model.entries.indexOf(e);
+    if (idx >= state.limit) state.limit = idx + 40;
+    renderRecord();
+    requestAnimationFrame(() => {
+      const node = document.getElementById('e-' + key);
+      if (node) {
+        node.scrollIntoView({ block: 'center' });
+        node.classList.add('flash');
+        setTimeout(() => node.classList.remove('flash'), 1400);
+      }
     });
   }
 
-  // 正在跑的会话写入很频繁：合并成 ~1s 一次，播放中推迟，避免打断阅读
-  function scheduleSync(id) {
-    clearTimeout(state.syncTimer);
-    state.syncTimer = setTimeout(() => flushSync(id), 900);
+  function lastReplyEntry() {
+    const arr = state.model.entries;
+    for (let i = arr.length - 1; i >= 0; i--) if (arr[i].kind === 'reply') return arr[i].key;
+    return arr.length ? arr[arr.length - 1].key : '';
+  }
+  function firstUserEntry() {
+    const f = state.model.entries.find((e) => e.kind === 'user');
+    return f ? f.key : '';
   }
 
-  async function flushSync(id) {
-    if (state.view !== 'session' || !state.trace || state.trace.session.id !== id) return;
-    if (ui.playing) {
-      state.syncTimer = setTimeout(() => flushSync(id), 1500);
-      return;
-    }
+  function copyText(text, msgKey) {
+    const done = () => toast(t(msgKey || 'copied'));
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+    } else fallbackCopy(text, done);
+  }
+  function fallbackCopy(text, done) {
     try {
-      const r = await fetch('/api/trace/' + encodeURIComponent(id), { cache: 'no-store' });
-      if (!r.ok) return;
-      const tr = await r.json();
-      applyTraceUpdate(tr);
-    } catch (err) {}
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;left:-9999px;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (ok) done();
+    } catch (e) {}
   }
 
-  function applyTraceUpdate(tr) {
-    if (!state.trace || !tr || !tr.session || tr.session.id !== state.trace.session.id) return;
-    const conv = state.els.conv;
-    const nearBottom = conv ? conv.scrollHeight - conv.scrollTop - conv.clientHeight < 90 : true;
-    const prevTop = conv ? conv.scrollTop : 0;
-    const oldTotal = state.total;
-    const atEnd = ui.t >= oldTotal - 30;
-    const selected = ui.selected;
-    applyTrace(tr);
-    if (!state.flat[selected]) ui.selected = -1;
-    ui.t = atEnd ? state.total : Math.min(ui.t, state.total);
-    ui.live = true;
-    renderSession();
-    if (state.els.conv) {
-      state.els.conv.scrollTop = atEnd && nearBottom ? state.els.conv.scrollHeight : prevTop;
-    }
-    const now = Date.now();
-    if (now - (state.lastSyncToast || 0) > 15000) {
-      state.lastSyncToast = now;
-      toast('已同步最新内容');
-    }
-  }
-
-  async function openSession(id) {
-    closeWatch();
-    state.view = 'session';
-    resetUiForTrace();
-    showProgress(0);
-
-    try {
-      if (OFFLINE) {
-        await sleep(70);
-        showProgress(1);
-        await sleep(110);
-        showProgress(2);
-        const tr = window.__TRACE__;
-        await sleep(110);
-        showProgress(3);
-        if (!tr) throw new Error('离线文件里没有内嵌数据');
-        applyTrace(tr);
-        ui.t = state.total;
-        renderSession();
-        showProgress(4);
-        await sleep(90);
-        hideProgress();
-        document.title = tr.session.title + ' · 思考回放';
-        return;
-      }
-
-      const p = fetch('/api/trace/' + encodeURIComponent(id), { cache: 'no-store' });
-      await sleep(90);
-      showProgress(1);
-      const res = await p;
-      if (!res.ok) throw new Error(res.status === 404 ? '找不到这个会话（可能已被清理或移动）' : '加载失败（HTTP ' + res.status + '）');
-      await sleep(90);
-      showProgress(2);
-      const tr = await res.json();
-      await sleep(90);
-      showProgress(3);
-      applyTrace(tr);
-      ui.t = state.total;
-      state.view = 'session';
-      renderSession();
-      showProgress(4);
-      await sleep(80);
-      hideProgress();
-      document.title = tr.session.title + ' · 思考回放';
-      connectWatch(id);
-    } catch (err) {
-      hideProgress();
-      renderError((err && err.message) || String(err));
-    }
-  }
-
-  function route() {
-    const h = location.hash.replace(/^#\/?/, '');
-    if (h.indexOf('s/') === 0) {
-      const id = decodeURIComponent(h.slice(2));
-      openSession(id);
-    } else {
-      closeWatch();
-      state.view = 'home';
-      loadHome();
-    }
-  }
-
-  // ============================================================
-  //  导出：Markdown / PNG / 离线 HTML
-  // ============================================================
-  function fileBase(ext) {
-    const id = (state.trace && state.trace.session.id) || 'trace';
-    const short = String(id).replace(/[^a-zA-Z0-9_-]+/g, '-').slice(-24);
-    return 'think-replay-' + short + '.' + ext;
-  }
-
-  function triggerDownload(url, name) {
+  function downloadText(text, name, type) {
+    const blob = new Blob([text], { type: type || 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  function fileStem() {
+    const id = (state.trace && state.trace.session.id) || 'trace';
+    return 'think-replay-' + String(id).replace(/[^a-zA-Z0-9_-]+/g, '-').slice(-24);
   }
 
   function buildMarkdown() {
@@ -1282,24 +1508,16 @@
     const c = s.counts;
     const out = [];
     out.push('# ' + s.title, '');
-    out.push('> 来源：' + agentName(s.source) + (s.model ? ' · ' + s.model : '') + ' · ' + fmtDate(s.startedAt) + ' · 跨度 ' + fmtDur(s.durationMs));
-    out.push('> 规模：' + c.turns + ' 轮 · ' + c.steps + ' 步（思考 ' + c.thinking + ' · 工具 ' + c.tools + ' · 回复 ' + c.replies + '）', '');
-    for (const turn of tr.turns) {
-      out.push('## 第 ' + turn.index + ' 轮' + (turn.user ? '' : ' · 开场') + '（' + turn.counts.steps + ' 步 · ' + fmtDur(turn.durationMs) + '）', '');
-      if (turn.user) {
-        out.push('**你**：' + oneL(turn.user.text, 1500), '');
-        if (turn.user.hasInjected) out.push('（系统注入 ' + fmtNum(turn.user.injectedChars) + ' 字，已折叠）', '');
-      }
-      for (const st of turn.steps) {
-        if (st.kind === 'thinking') {
-          out.push('- 思考（' + fmtDur(st.durationMs) + '）：' + oneL(st.text, 1000));
-        } else if (st.kind === 'tool') {
-          const mark = st.tool.ok === false ? '✗' : st.tool.status === 'running' ? '…' : '✓';
-          out.push('- 工具 `' + st.tool.name + '` ' + mark + ' ' + fmtDur(st.durationMs) + '：`' + oneL(String(st.tool.argsText).replace(/\s+/g, ' '), 200) + '`');
-        } else if (st.kind === 'reply') {
-          out.push('', oneL(st.text, 4000), '');
-        } else {
-          out.push('- ' + oneL(st.text, 300));
+    out.push('> ' + agentName(s.source) + (s.model ? ' · ' + s.model : '') + ' · ' + fmtDateDot(s.startedAt) + ' ' + fmtTime(s.startedAt) + ' · ' + t('statSpan') + ' ' + fmtDur(s.durationMs));
+    out.push('> ' + c.turns + ' ' + t('unitTurns') + ' · ' + c.steps + ' ' + t('unitSteps') + ' · ' + t('tagThinking') + ' ' + c.thinking + ' · ' + t('tagCommand') + ' ' + c.tools + ' · ' + t('tagReply') + ' ' + c.replies, '');
+    for (const g of state.model.groups) {
+      out.push('## ' + g.letter + ' · ' + t('turnN', { n: g.index }) + (g.turn.user ? ' — ' + oneL(g.turn.user.text || '', 120) : ''), '');
+      for (const e of g.entries) {
+        if (e.kind === 'user') out.push('**' + t('tagUser') + '** ' + e.key + '：' + e.user.text, '');
+        else if (e.kind === 'thinking') out.push('- ' + e.key + ' ' + t('tagThinking') + '：' + oneL(e.step.text, 800));
+        else if (e.kind === 'reply') out.push('', '**' + t('tagReply') + '** ' + e.key + '：', '', e.step.text, '');
+        else if (e.kind === 'tool' || e.kind === 'file' || e.kind === 'command' || e.kind === 'media') {
+          out.push('- ' + e.key + ' ' + tagLabelOf(e) + ' `' + e.tool.name + '` ' + (e.failed ? '✗' : '✓') + ' ' + fmtDur(e.durationMs) + '：`' + oneL(String(e.tool.argsText || '').replace(/\s+/g, ' '), 160) + '`');
         }
       }
       out.push('');
@@ -1308,6 +1526,312 @@
     return out.join('\n');
   }
 
+  function exportJson() {
+    if (!state.trace) return;
+    downloadText(JSON.stringify(state.trace, null, 2), fileStem() + '.json', 'application/json;charset=utf-8');
+    toast('JSON · ' + fileStem() + '.json');
+  }
+  function exportMd() {
+    downloadText(buildMarkdown(), fileStem() + '.md', 'text/markdown;charset=utf-8');
+    toast('Markdown · ' + fileStem() + '.md');
+  }
+  function rawDownload() {
+    if (OFFLINE || !state.trace) return;
+    location.href = '/api/raw/' + encodeURIComponent(state.trace.session.id);
+  }
+
+  function bumpFont(delta) {
+    state.fontScale = Math.max(80, Math.min(140, state.fontScale + delta));
+    savePref('fontScale', String(state.fontScale));
+    applyZoom();
+    toast(state.fontScale + '%');
+  }
+
+  // ============================================================
+  //  弹窗（说明 / 来源与缺项）
+  // ============================================================
+  function infoHtml(kind) {
+    const zh = state.lang !== 'en';
+    if (kind === 'help') {
+      if (zh) {
+        return (
+          '<section><h4>这是什么</h4><p>把一次 Agent 会话的记录按发生顺序摊平成一条一条：用户提问、思考、命令、文件操作、工具、图片与回复。每一条都能展开看原文，像核对执行记录一样逐条过。</p></section>' +
+          '<section><h4>怎么读</h4><ul>' +
+          '<li><b>点任意一行</b>展开 / 收起原文；同一行的箭头同效。</li>' +
+          '<li><b>点行首的眼睛</b>标记该条；打开顶栏「隐藏已标记」后，被标记的条目不显示（分享前藏敏感内容用）。</li>' +
+          '<li><b>左侧「记录目录」</b>切换分组（每轮一组）、「技术对照」（工具次数 / 耗时）或「文件与校验值」。</li>' +
+          '<li><b>搜索框</b>过滤对话、命令、输出；分类小标签可按 对话 / 思考 / 命令 / 文件 / 工具 / 图片 / 出错 过滤。</li>' +
+          '<li><b>右上缩略图</b>点开是大图预览：滚轮缩放、拖拽、保存 PNG；记录里的图片也支持同样预览。</li>' +
+          '<li>顶栏 <b>A− / A+</b> 可整体放大或缩小文字；<b>说明语言</b>切换中文 / English（只影响界面说明，不翻译记录正文）。</li>' +
+          '</ul></section>' +
+          '<section><h4>快捷键</h4><p><kbd>/</kbd> 聚焦搜索　<kbd>Esc</kbd> 关闭预览 / 弹窗</p></section>' +
+          '<section><h4>数据与隐私</h4><p>只读本机会话文件，只监听 127.0.0.1，不发起任何外部请求。「导出 JSON」导出结构化记录，「原始文件」下载原始 JSONL；「导出 Markdown」在技术对照页。</p></section>'
+        );
+      }
+      return (
+        '<section><h4>What is this</h4><p>Flattens one agent session into an ordered list of entries — user prompt, thinking, commands, file operations, tools, images and replies. Every entry expands to its original text, so you can audit the run line by line.</p></section>' +
+        '<section><h4>How to read</h4><ul>' +
+        '<li><b>Click any row</b> to expand / collapse the original text.</li>' +
+        '<li><b>Click the eye</b> to flag an entry; with “Hide flagged” on, flagged entries are hidden (handy before sharing).</li>' +
+        '<li><b>Left rail</b> switches groups (one per turn), the technical view, or files & checksums.</li>' +
+        '<li><b>Search</b> filters dialogue, commands and output; chips filter by type.</li>' +
+        '<li><b>The thumbnail</b> opens a zoomable preview (wheel, drag, save PNG); images in the record preview the same way.</li>' +
+        '<li><b>A− / A+</b> scale the whole page; <b>UI language</b> switches Chinese / English for interface text only — recorded content is never translated.</li>' +
+        '</ul></section>' +
+        '<section><h4>Shortcuts</h4><p><kbd>/</kbd> focus search　<kbd>Esc</kbd> close preview / dialog</p></section>' +
+        '<section><h4>Privacy</h4><p>Reads local session files only, listens on 127.0.0.1 only, makes no external requests.</p></section>'
+      );
+    }
+    // source & gaps
+    const s = state.trace ? state.trace.session : {};
+    const idLine = '<code>' + esc(s.id || '—') + '</code>';
+    const pathLine = '<code>~/.workbuddy/projects/**/&lt;session-id&gt;.jsonl</code>';
+    if (zh) {
+      return (
+        '<section><h4>来源</h4><p>会话 ' + idLine + ' · ' + esc(agentName(s.source)) + ' · 模型 ' + esc(s.model || '—') + '<br>本地记录文件：' + pathLine + '</p></section>' +
+        '<section><h4>记录映射</h4><ul>' +
+        '<li><code>message / user</code> → 用户（<code>&lt;user_query&gt;</code> 为提问，<code>&lt;system-reminder&gt;</code> 折叠为系统注入）</li>' +
+        '<li><code>reasoning</code> → 思考</li>' +
+        '<li><code>function_call</code> → 命令 / 文件 / 工具（按工具名与参数归类）</li>' +
+        '<li><code>function_call_result</code> → 执行输出（按 callId 配回上一条调用）</li>' +
+        '<li><code>message / assistant</code> → 答复</li>' +
+        '</ul></section>' +
+        '<section><h4>已知缺项</h4><ul>' +
+        '<li>没有录屏、鼠标轨迹与界面截图（本工具只读记录文本）。</li>' +
+        '<li>系统注入只保留 400 字预览并默认折叠，完整原文请看「原始文件」。</li>' +
+        '<li>思考与输出为记录原文，不做翻译或补写。</li>' +
+        '<li>图片仅在路径出现在工具参数里、且本机文件仍存在时才能预览；离线导出文件不内嵌媒体。</li>' +
+        '<li>每条耗时由相邻记录的时间戳差估算。</li>' +
+        '</ul></section>'
+      );
+    }
+    return (
+      '<section><h4>Source</h4><p>Session ' + idLine + ' · ' + esc(agentName(s.source)) + ' · model ' + esc(s.model || '—') + '<br>Local file: ' + pathLine + '</p></section>' +
+      '<section><h4>Mapping</h4><ul><li><code>message / user</code> → user</li><li><code>reasoning</code> → thinking</li><li><code>function_call</code> → command / file / tool</li><li><code>function_call_result</code> → output</li><li><code>message / assistant</code> → reply</li></ul></section>' +
+      '<section><h4>Known gaps</h4><ul>' +
+      '<li>No screen recording or mouse trace — text records only.</li>' +
+      '<li>System context keeps a 400-character preview and is folded by default; use “Raw file” for the original.</li>' +
+      '<li>Thinking and output are shown verbatim, untranslated.</li>' +
+      '<li>Images preview only when a path appears in tool arguments and the file still exists locally; offline exports do not embed media.</li>' +
+      '<li>Per-entry durations are estimated from adjacent timestamps.</li>' +
+      '</ul></section>'
+    );
+  }
+
+  function openInfo(kind) {
+    const dlg = document.getElementById('dlg');
+    if (!dlg) return;
+    $('#dlg-title').textContent = kind === 'help' ? t('help') : t('sourceLink');
+    $('#dlg-body').innerHTML = infoHtml(kind);
+    if (dlg.showModal) dlg.showModal();
+    else dlg.setAttribute('open', '');
+  }
+  function closeInfo() {
+    const dlg = document.getElementById('dlg');
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  // ============================================================
+  //  放大预览（Lightbox）：图片 / 轨迹图，滚轮缩放、拖拽、保存
+  // ============================================================
+  function applyLb() {
+    const lb = state.lb;
+    const img = document.getElementById('lb-img');
+    if (img) img.style.transform = 'translate(' + lb.x + 'px,' + lb.y + 'px) scale(' + lb.scale + ')';
+    const pct = document.getElementById('lb-pct');
+    if (pct) pct.textContent = Math.round(lb.scale * 100) + '%';
+  }
+  function openLightbox(src, title, opts) {
+    opts = opts || {};
+    const box = document.getElementById('lightbox');
+    const img = document.getElementById('lb-img');
+    if (!box || !img || !src) return;
+    state.lb = { open: true, scale: 1, x: 0, y: 0, drag: null, dl: opts.download || src, dlName: opts.downloadName || '' };
+    $('#lb-title').textContent = title || '';
+    img.src = src;
+    img.alt = title || '';
+    const dl = document.getElementById('lb-dl');
+    dl.href = state.lb.dl;
+    dl.download = state.lb.dlName || 'image';
+    dl.textContent = opts.isTrace ? t('lbSave') : t('lbSaveImg');
+    const hint = document.getElementById('lb-hint');
+    if (hint) hint.textContent = t('lbHint');
+    box.hidden = false;
+    document.body.classList.add('no-scroll');
+    applyLb();
+  }
+  function closeLightbox() {
+    const box = document.getElementById('lightbox');
+    if (box) box.hidden = true;
+    const img = document.getElementById('lb-img');
+    if (img) img.removeAttribute('src');
+    document.body.classList.remove('no-scroll');
+    state.lb.open = false;
+    state.lb.drag = null;
+  }
+  function openTracePreview() {
+    if (!state.trace) return;
+    const hi = overviewDataUrl(state.trace, 2) || state.thumbUrl;
+    openLightbox(hi, state.trace.session.title + ' · ' + t('overviewTag'), { isTrace: true, download: hi, downloadName: fileStem() + '-trace.png' });
+  }
+  function lbZoom(factor) {
+    state.lb.scale = Math.max(0.2, Math.min(8, state.lb.scale * factor));
+    applyLb();
+  }
+  function lbFit() {
+    state.lb.scale = 1;
+    state.lb.x = 0;
+    state.lb.y = 0;
+    applyLb();
+  }
+
+  // ============================================================
+  //  实时跟随
+  // ============================================================
+  function closeWatch() {
+    if (state.es) {
+      try {
+        state.es.close();
+      } catch (e) {}
+      state.es = null;
+    }
+    clearTimeout(state.syncTimer);
+    state.live = false;
+  }
+  function updateLivePill(on, text) {
+    state.live = on;
+    const el = document.getElementById('live-pill');
+    if (!el) return;
+    el.className = on ? 'live-pill on' : '';
+    el.textContent = on ? '● ' + (text || t('live')) : '';
+  }
+  function connectWatch(id) {
+    if (OFFLINE || typeof EventSource === 'undefined') return;
+    closeWatch();
+    const es = new EventSource('/api/watch/' + encodeURIComponent(id));
+    state.es = es;
+    es.onopen = () => updateLivePill(true);
+    es.onerror = () => updateLivePill(false, '');
+    es.addEventListener('rev', (e) => {
+      let rev = '';
+      try {
+        rev = (JSON.parse(e.data) || {}).rev || '';
+      } catch (err) {}
+      if (!rev || rev === state.liveRev) return;
+      const first = !state.liveRev;
+      state.liveRev = rev;
+      if (first) {
+        updateLivePill(true);
+        return;
+      }
+      clearTimeout(state.syncTimer);
+      state.syncTimer = setTimeout(() => flushSync(id), 900);
+    });
+  }
+  async function flushSync(id) {
+    if (state.view !== 'record' || !state.trace || state.trace.session.id !== id) return;
+    try {
+      const r = await fetch('/api/trace/' + encodeURIComponent(id), { cache: 'no-store' });
+      if (!r.ok) return;
+      const tr = await r.json();
+      if (!state.trace || tr.session.id !== state.trace.session.id) return;
+      liveApply(tr);
+    } catch (e) {}
+  }
+  function liveApply(tr) {
+    state.trace = tr;
+    state.model = buildModel(tr);
+    _catCache = null;
+    state.thumbUrl = overviewDataUrl(tr, 1.25);
+    updateLivePill(true);
+    renderRecord();
+    const now = Date.now();
+    if (now - state.lastSyncToast > 15000) {
+      state.lastSyncToast = now;
+      toast(t('synced'));
+    }
+  }
+
+  // ============================================================
+  //  打开会话 / 路由 / 错误页
+  // ============================================================
+  function setTrace(tr) {
+    state.trace = tr;
+    state.model = buildModel(tr);
+    _catCache = null;
+    state.thumbUrl = overviewDataUrl(tr, 1.25);
+    state.viewMode = 'list';
+    state.scope = 'all';
+    state.cat = 'all';
+    state.q = '';
+    state.hideMarked = false;
+    state.marked = new Set();
+    state.expanded = new Set();
+    state.limit = 400;
+    state.liveRev = '';
+  }
+
+  async function openRecord(id, anchor) {
+    closeWatch();
+    state.view = 'record';
+    try {
+      let tr;
+      if (OFFLINE) {
+        tr = window.__TRACE__;
+        if (!tr) throw new Error('no embedded trace');
+      } else {
+        const res = await fetch('/api/trace/' + encodeURIComponent(id), { cache: 'no-store' });
+        if (!res.ok) throw new Error(res.status === 404 ? t('errNotFound') : t('errLoad') + ' (HTTP ' + res.status + ')');
+        tr = await res.json();
+      }
+      setTrace(tr);
+      renderRecord();
+      document.title = tr.session.title + ' · ' + t('docTitleRecord');
+      if (!OFFLINE) connectWatch(id);
+      if (anchor) focusEntry(anchor);
+      else window.scrollTo(0, 0);
+    } catch (err) {
+      renderError((err && err.message) || String(err));
+    }
+  }
+
+  function renderError(msg) {
+    state.view = 'error';
+    state.errMsg = msg;
+    app.innerHTML =
+      topbarHtml('home') +
+      '<main class="home"><div class="empty err-card"><h2>' + t('errLoad') + '</h2><p>' + esc(msg) + '</p>' +
+      '<button class="btn primary" id="btn-back-home">' + t('backHome') + '</button></div></main>';
+  }
+
+  function route() {
+    const h = location.hash.replace(/^#\/?/, '');
+    if (h.indexOf('s/') === 0) {
+      const rest = h.slice(2);
+      const slash = rest.indexOf('/');
+      const idPart = slash > -1 ? rest.slice(0, slash) : rest;
+      const anchor = slash > -1 ? decodeURIComponent(rest.slice(slash + 1)) : '';
+      const id = decodeURIComponent(idPart);
+      if (state.view === 'record' && state.trace && state.trace.session.id === id && !OFFLINE) {
+        if (anchor) focusEntry(anchor);
+        else window.scrollTo({ top: 0 });
+        return;
+      }
+      openRecord(id, anchor);
+    } else {
+      closeWatch();
+      if (OFFLINE) return;
+      state.view = 'home';
+      state.trace = null;
+      state.model = null;
+      applyZoom();
+      loadHome();
+    }
+  }
+
+  // ============================================================
+  //  事件
+  // ============================================================
   function toast(msg) {
     const el = document.getElementById('toast');
     if (!el) return;
@@ -1317,437 +1841,310 @@
     toast._t = setTimeout(() => el.classList.remove('show'), 1900);
   }
 
-  async function copyMd() {
-    const md = buildMarkdown();
-    try {
-      await navigator.clipboard.writeText(md);
-      toast('已复制 Markdown');
-      return;
-    } catch (err) {}
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = md;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      toast(ok ? '已复制 Markdown' : '复制失败');
-    } catch (err) {
-      toast('复制失败');
-    }
-  }
+  let dragging = false;
 
-  function downloadMd() {
-    const blob = new Blob([buildMarkdown()], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    triggerDownload(url, fileBase('md'));
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-    toast('已导出 Markdown');
-  }
+  function bind() {
+    app.addEventListener('click', (ev) => {
+      const tgt = ev.target;
+      if (!tgt || !tgt.closest) return;
+      const hit = (sel) => tgt.closest(sel);
 
-  function exportHtml() {
-    if (OFFLINE || !state.trace) return;
-    location.href = '/api/export/' + encodeURIComponent(state.trace.session.id);
-    setTimeout(() => toast('已开始下载离线 HTML · 单文件，断网可打开'), 260);
-  }
-
-  function exportPng() {
-    const tr = state.trace;
-    if (!tr) return;
-    const turns = tr.turns;
-    const W = 1280;
-    const PAD = 44;
-    const GAP = 18;
-    const COLS = 2;
-    const ROW_H = 126;
-    const colW = (W - PAD * 2 - GAP * (COLS - 1)) / COLS;
-    const rows = Math.max(1, Math.ceil(turns.length / COLS));
-    const H = 118 + rows * ROW_H + 26;
-    const scale = 2;
-
-    const cv = document.createElement('canvas');
-    cv.width = W * scale;
-    cv.height = H * scale;
-    const g = cv.getContext('2d');
-    if (!g) {
-      toast('PNG 导出失败');
-      return;
-    }
-    g.scale(scale, scale);
-
-    const F = '"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';
-    const FM = '"Cascadia Code", Consolas, "Courier New", monospace';
-
-    g.fillStyle = '#f3f5f8';
-    g.fillRect(0, 0, W, H);
-
-    // logo
-    g.fillStyle = '#e5484d';
-    rrPath(g, PAD, 38, 34, 34, 10);
-    g.fill();
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = 2.6;
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
-    g.beginPath();
-    g.moveTo(PAD + 8, 60);
-    g.bezierCurveTo(PAD + 13, 46, PAD + 17, 46, PAD + 21, 55);
-    g.bezierCurveTo(PAD + 24, 63, PAD + 28, 62, PAD + 31, 51);
-    g.stroke();
-
-    // 标题
-    g.textBaseline = 'alphabetic';
-    g.textAlign = 'left';
-    g.fillStyle = '#16181d';
-    g.font = '700 24px ' + F;
-    g.fillText('思考回放', PAD + 48, 59);
-    g.font = '600 18px ' + F;
-    g.fillStyle = '#3b4453';
-    g.fillText(oneL(tr.session.title, 44), PAD + 156, 58);
-
-    // meta
-    const c = tr.session.counts;
-    const meta =
-      agentName(tr.session.source) + (tr.session.model ? ' · ' + tr.session.model : '') +
-      ' · ' + c.turns + ' 轮 · ' + c.steps + ' 步 · 思考 ' + c.thinking + ' · 工具 ' + c.tools + ' · 回复 ' + c.replies +
-      ' · 跨度 ' + fmtDur(tr.session.durationMs) + ' · ' + fmtDate(tr.session.startedAt);
-    g.font = '400 12.5px ' + F;
-    g.fillStyle = '#7a8494';
-    g.fillText(oneL(meta, 118), PAD + 2, 88);
-
-    g.strokeStyle = '#e2e6ee';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(PAD, 104);
-    g.lineTo(W - PAD, 104);
-    g.stroke();
-
-    // 每轮一张卡片
-    turns.forEach((turn, idx) => {
-      const col = idx % COLS;
-      const row = Math.floor(idx / COLS);
-      const x = PAD + col * (colW + GAP);
-      const y = 118 + row * ROW_H;
-      const ch = ROW_H - 14;
-
-      g.fillStyle = '#ffffff';
-      g.strokeStyle = '#e5e9f0';
-      g.lineWidth = 1;
-      rrPath(g, x, y, colW, ch, 13);
-      g.fill();
-      g.stroke();
-
-      g.fillStyle = '#16181d';
-      g.font = '700 13.5px ' + F;
-      g.textAlign = 'left';
-      g.fillText('第 ' + turn.index + ' 轮' + (turn.user ? '' : ' · 开场'), x + 15, y + 24);
-      g.fillStyle = '#8b94a3';
-      g.font = '400 11.5px ' + F;
-      g.textAlign = 'right';
-      g.fillText(turn.counts.steps + ' 步 · ' + fmtDur(turn.durationMs), x + colW - 15, y + 24);
-      g.textAlign = 'left';
-
-      const steps = turn.steps || [];
-      const n = steps.length;
-      const sx = x + 15;
-      const sy = y + 34;
-      const sw = colW - 30;
-      const sh = ch - 46;
-      if (!n) return;
-
-      const pts = steps.map((s, i) => {
-        const px = sx + (n === 1 ? sw / 2 : sw * (i / (n - 1)));
-        const py = sy + sh - levelOf(s) * sh;
-        return [px, py, s];
-      });
-
-      g.strokeStyle = '#edf0f4';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(sx, sy + sh + 1);
-      g.lineTo(sx + sw, sy + sh + 1);
-      g.stroke();
-
-      const grad = g.createLinearGradient(sx, 0, sx + sw, 0);
-      grad.addColorStop(0, '#7c5cfc');
-      grad.addColorStop(0.55, '#b765c4');
-      grad.addColorStop(1, '#e5484d');
-      g.strokeStyle = grad;
-      g.lineWidth = 1.8;
-      g.lineJoin = 'round';
-      g.lineCap = 'round';
-      g.beginPath();
-      pts.forEach(([px, py], i) => {
-        if (i === 0) g.moveTo(px, py);
-        else g.lineTo(px, py);
-      });
-      g.stroke();
-
-      pts.forEach(([px, py, s]) => {
-        g.beginPath();
-        g.arc(px, py, 2.5, 0, Math.PI * 2);
-        g.fillStyle = colorOf(s);
-        g.fill();
-        g.strokeStyle = '#ffffff';
-        g.lineWidth = 1;
-        g.stroke();
-      });
-    });
-
-    // footer
-    g.fillStyle = '#9aa3b2';
-    g.font = '400 11.5px ' + F;
-    g.textAlign = 'left';
-    g.fillText('由 think-replay 在本机生成 · 数据不出本机', PAD, H - 20);
-    g.font = '400 11.5px ' + FM;
-    g.textAlign = 'right';
-    g.fillText(new Date().toLocaleString(), W - PAD, H - 20);
-    g.textAlign = 'left';
-
-    if (cv.toBlob) {
-      cv.toBlob((blob) => {
-        if (!blob) {
-          toast('PNG 导出失败');
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        triggerDownload(url, fileBase('png'));
-        setTimeout(() => URL.revokeObjectURL(url), 3000);
-        toast('已导出轨迹 PNG');
-      }, 'image/png');
-    } else {
-      const url = cv.toDataURL('image/png');
-      triggerDownload(url, fileBase('png'));
-      toast('已导出轨迹 PNG');
-    }
-  }
-
-  // ============================================================
-  //  事件绑定（全部委托在 app 上，重建 DOM 不需要重新绑）
-  // ============================================================
-  function openHelp() {
-    const dlg = document.getElementById('help-dialog');
-    if (!dlg) return;
-    if (dlg.showModal) dlg.showModal();
-    else dlg.setAttribute('open', '');
-  }
-
-  function onSeekPointer(e) {
-    const wrap = state.els.waveWrap;
-    if (!wrap || !state.total) return;
-    const rect = wrap.getBoundingClientRect();
-    if (!rect.width) return;
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    setTime(ratio * state.total);
-  }
-
-  function bindEvents() {
-    app.addEventListener('click', (e) => {
-      const t = e.target;
-      if (!t || !t.closest) return;
-      const hit = (sel) => t.closest(sel);
-
-      if (hit('#btn-brand')) {
-        if (!OFFLINE) location.hash = '#/';
+      // 顶栏
+      if (hit('#brand')) {
+        if (state.view !== 'home' && !OFFLINE) location.hash = '#/';
+        else if (state.view !== 'home' && OFFLINE) window.scrollTo({ top: 0 });
         return;
       }
-      if (hit('#btn-refresh')) {
+      const langBtn = hit('.lang-btn');
+      if (langBtn) {
+        setLang(langBtn.dataset.lang);
+        return;
+      }
+      if (hit('#btn-font-up')) return bumpFont(15);
+      if (hit('#btn-font-down')) return bumpFont(-15);
+      if (hit('#btn-export-json')) return exportJson();
+      if (hit('#btn-raw')) return rawDownload();
+      if (hit('#btn-help')) return openInfo('help');
+      if (hit('#btn-source')) return openInfo('source');
+
+      // 首页
+      if (hit('#btn-home-refresh')) {
         loadHome();
         return;
       }
-      const card = hit('.session-card');
-      if (card) {
-        location.hash = '#/s/' + encodeURIComponent(card.dataset.id);
+      const sc = hit('.s-card');
+      if (sc) {
+        location.hash = '#/s/' + encodeURIComponent(sc.dataset.id);
         return;
       }
-
-      if (hit('#btn-play')) return togglePlay();
-      if (hit('#btn-rewind')) return rewind();
-      if (hit('#btn-prev')) return stepTo(-1);
-      if (hit('#btn-next')) return stepTo(1);
-      if (hit('#btn-switch')) {
+      if (hit('#btn-back-home')) {
         location.hash = '#/';
         return;
       }
-      if (hit('#btn-export-html') || hit('#btn-export-html-top')) return exportHtml();
-      if (hit('#btn-copy-md')) return copyMd();
-      if (hit('#btn-export-md')) return downloadMd();
-      if (hit('#btn-export-png')) return exportPng();
 
-      const tab = hit('.tab');
-      if (tab) {
-        ui.tab = tab.dataset.tab;
-        renderTabs();
+      // hero 链接
+      const act = hit('[data-action]');
+      if (act) {
+        const a = act.dataset.action;
+        if (a === 'last-reply') focusEntry(lastReplyEntry());
+        else if (a === 'first-input') focusEntry(firstUserEntry());
+        else if (a === 'go-tech') {
+          state.viewMode = 'tech';
+          renderRecord();
+        }
         return;
       }
-      const turnCard = hit('.turn-card');
-      if (turnCard) {
-        selectTurn(Number(turnCard.dataset.turn));
+
+      // 侧栏
+      const rail = hit('[data-rail]');
+      if (rail) {
+        const v = rail.dataset.rail;
+        state.viewMode = 'list';
+        state.scope = v === 'all' ? 'all' : Number(v);
+        state.limit = 400;
+        renderRecord();
+        window.scrollTo({ top: 0 });
         return;
       }
-      const more = hit('[data-action="expand-all"]');
-      if (more) {
-        state.expandAll = true;
-        renderConv();
+      const rv = hit('[data-view]');
+      if (rv) {
+        state.viewMode = rv.dataset.view;
+        renderRecord();
+        window.scrollTo({ top: 0 });
         return;
       }
-      const stepEl = hit('[data-step]');
-      if (stepEl) {
-        selectStep(Number(stepEl.dataset.step));
+
+      // 工具栏 / chips
+      if (hit('#btn-expand-all')) return toggleExpandAll();
+      if (hit('#btn-more')) {
+        state.limit += 400;
+        renderListArea();
+        return;
+      }
+      const chip = hit('.chip');
+      if (chip) {
+        state.cat = chip.dataset.cat;
+        state.limit = 400;
+        renderListArea();
+        return;
+      }
+
+      // 条目交互
+      const mark = hit('[data-mark]');
+      if (mark) {
+        ev.stopPropagation();
+        toggleMark(mark.dataset.mark);
+        return;
+      }
+      const fld = hit('[data-fields]');
+      if (fld) {
+        const key = fld.dataset.fields;
+        const art = document.getElementById('e-' + key);
+        const pre = art && art.querySelector('[data-raw]');
+        if (pre) {
+          const show = pre.hidden;
+          pre.hidden = !show;
+          fld.textContent = show ? t('fieldsHide') : t('fields');
+        }
+        return;
+      }
+      const cp = hit('[data-copy]');
+      if (cp) {
+        const e = state.model.byKey.get(cp.dataset.copy);
+        if (e) copyText(copyTextOf(e), 'copied');
+        return;
+      }
+      const tinj = hit('[data-toggle-inj]');
+      if (tinj) {
+        const key = tinj.dataset.toggleInj;
+        const pre = document.querySelector('[data-inj="' + key + '"]');
+        if (pre) pre.hidden = !pre.hidden;
+        return;
+      }
+      if (hit('#btn-export-md')) return exportMd();
+      const jump = hit('[data-jump]');
+      if (jump) {
+        focusEntry(jump.dataset.jump);
+        return;
+      }
+      const imgBtn = hit('[data-img]');
+      if (imgBtn) {
+        const v = imgBtn.dataset.img;
+        if (v === '__trace__') {
+          openTracePreview();
+        } else {
+          const title = imgBtn.dataset.imgTitle || '';
+          openLightbox(v, title, { download: v, downloadName: (title.split(/[\\/]/).pop() || 'image') });
+        }
+        return;
+      }
+      const anchorA = hit('[data-anchor]');
+      if (anchorA) return; // 让 <a href> 走 hash 路由
+      const row = hit('.e-row');
+      if (row) {
+        const art = row.closest('.entry');
+        if (art) toggleExpand(art.dataset.key);
         return;
       }
     });
 
-    app.addEventListener('change', (e) => {
-      const t = e.target;
-      if (!t || !t.id) return;
-      switch (t.id) {
-        case 'speed-select':
-          ui.speed = Number(t.value) || 1;
-          break;
-        case 'chk-thinking':
-          ui.showThinking = t.checked;
-          renderConv();
-          renderTrace();
-          break;
-        case 'chk-args':
-          ui.showArgs = t.checked;
-          renderConv();
-          break;
-        case 'chk-results':
-          ui.showResults = t.checked;
-          renderConv();
-          break;
-        case 'chk-inject':
-          ui.hideInjected = t.checked;
-          renderConv();
-          break;
-        case 'chk-only':
-          ui.onlyCurrentTurn = t.checked;
-          if (ui.onlyCurrentTurn && ui.onlyTurn == null) {
-            const tr = state.trace;
-            ui.onlyTurn = tr && tr.turns.length ? tr.turns[tr.turns.length - 1].index : null;
-          }
-          renderConv();
-          renderTrace();
-          updateClock();
-          break;
-        default:
-          break;
+    app.addEventListener('change', (ev) => {
+      const el = ev.target;
+      if (!el || !el.id) return;
+      if (el.id === 'chk-hide-marked') {
+        state.hideMarked = el.checked;
+        state.limit = 400;
+        renderListArea();
+      } else if (el.id === 'scope-select') {
+        const v = el.value;
+        state.scope = v === 'all' ? 'all' : Number(v);
+        state.limit = 400;
+        state.viewMode = 'list';
+        renderRecord();
       }
     });
 
-    app.addEventListener('input', (e) => {
-      const t = e.target;
-      if (!t) return;
-      if (t.id === 'home-search') {
-        state.filter = t.value;
-        renderSessionList();
-        return;
-      }
-      const p = t.dataset && t.dataset.param;
-      if (p) {
-        ui[p] = Number(t.value);
-        const v = document.getElementById('val-' + p);
-        if (v) v.textContent = t.value;
-        renderConv();
-        updateClock();
+    app.addEventListener('input', (ev) => {
+      const el = ev.target;
+      if (!el) return;
+      if (el.id === 'search') {
+        state.q = el.value;
+        state.limit = 400;
+        renderListArea();
+      } else if (el.id === 'home-search') {
+        state.homeQuery = el.value;
+        renderSessionGrid();
       }
     });
 
-    // 键盘：Enter 打开首页会话卡
-    app.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && e.target && e.target.classList && e.target.classList.contains('session-card')) {
-        location.hash = '#/s/' + encodeURIComponent(e.target.dataset.id);
+    app.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && ev.target && ev.target.classList && ev.target.classList.contains('s-card')) {
+        location.hash = '#/s/' + encodeURIComponent(ev.target.dataset.id);
       }
     });
 
-    // 时间轴拖动定位
-    const waveWrap = () => state.els.waveWrap;
-    let dragging = false;
-    app.addEventListener('pointerdown', (e) => {
-      const w = waveWrap();
-      if (w && (e.target === w || e.target === state.els.wave || e.target === state.els.marker)) {
-        dragging = true;
-        stopTick();
-        ui.playing = false;
-        updatePlayBtn();
+    // 图片加载失败（比如文件已被删）→ 换成占位
+    app.addEventListener(
+      'error',
+      (ev) => {
+        const el = ev.target;
+        if (el && el.tagName === 'IMG' && el.closest('.media-thumb')) {
+          const row = el.closest('.media-row');
+          if (row) row.classList.add('broken');
+        }
+      },
+      true
+    );
+
+    // 弹窗
+    document.addEventListener('click', (ev) => {
+      const tgt = ev.target;
+      if (!tgt || !tgt.closest) return;
+      if (tgt.closest('#dlg-close')) closeInfo();
+      const dlg = document.getElementById('dlg');
+      if (dlg && tgt === dlg) dlg.close();
+    });
+
+    // Lightbox
+    const lbClose = document.getElementById('lb-close');
+    if (lbClose) lbClose.addEventListener('click', closeLightbox);
+    const lbIn = document.getElementById('lb-zoom-in');
+    if (lbIn) lbIn.addEventListener('click', () => lbZoom(1.25));
+    const lbOut = document.getElementById('lb-zoom-out');
+    if (lbOut) lbOut.addEventListener('click', () => lbZoom(0.8));
+    const lbFitBtn = document.getElementById('lb-fit');
+    if (lbFitBtn) lbFitBtn.addEventListener('click', lbFit);
+    const stage = document.getElementById('lb-stage');
+    if (stage) {
+      stage.addEventListener(
+        'wheel',
+        (ev) => {
+          if (!state.lb.open) return;
+          ev.preventDefault();
+          lbZoom(ev.deltaY < 0 ? 1.12 : 0.89);
+        },
+        { passive: false }
+      );
+      stage.addEventListener('pointerdown', (ev) => {
+        if (!state.lb.open) return;
+        state.lb.drag = { sx: ev.clientX, sy: ev.clientY, x: state.lb.x, y: state.lb.y };
         try {
-          w.setPointerCapture(e.pointerId);
-        } catch (err) {}
-        onSeekPointer(e);
-      }
-    });
-    app.addEventListener('pointermove', (e) => {
-      if (dragging) onSeekPointer(e);
-    });
-    const endDrag = () => {
-      dragging = false;
-    };
-    app.addEventListener('pointerup', endDrag);
-    app.addEventListener('pointercancel', endDrag);
-
-    // 使用说明弹窗
-    const dlg = document.getElementById('help-dialog');
-    document.addEventListener('click', (e) => {
-      if (e.target && e.target.closest && e.target.closest('#btn-help')) openHelp();
-    });
-    if (dlg) {
-      dlg.addEventListener('click', (e) => {
-        if (e.target === dlg) dlg.close();
+          stage.setPointerCapture(ev.pointerId);
+        } catch (e) {}
       });
-      const closeBtn = $('#help-close', dlg);
-      if (closeBtn) closeBtn.addEventListener('click', () => dlg.close());
+      stage.addEventListener('pointermove', (ev) => {
+        const d = state.lb.drag;
+        if (!d) return;
+        state.lb.x = d.x + (ev.clientX - d.sx);
+        state.lb.y = d.y + (ev.clientY - d.sy);
+        applyLb();
+      });
+      const end = () => {
+        state.lb.drag = null;
+      };
+      stage.addEventListener('pointerup', end);
+      stage.addEventListener('pointercancel', end);
+      stage.addEventListener('dblclick', () => {
+        if (!state.lb.open) return;
+        if (Math.abs(state.lb.scale - 1) < 0.01) {
+          state.lb.scale = 2;
+          state.lb.x = 0;
+          state.lb.y = 0;
+        } else lbFit();
+        applyLb();
+      });
+      stage.addEventListener('click', (ev) => {
+        if (ev.target === stage) closeLightbox();
+      });
     }
 
     // 快捷键
-    document.addEventListener('keydown', (e) => {
-      if (state.view !== 'session' || !state.trace) return;
-      const d = document.getElementById('help-dialog');
-      if (d && d.open) return;
-      const tag = (e.target && e.target.tagName) || '';
+    document.addEventListener('keydown', (ev) => {
+      const dlg = document.getElementById('dlg');
+      if (ev.key === 'Escape') {
+        if (state.lb.open) {
+          closeLightbox();
+          ev.preventDefault();
+          return;
+        }
+        if (dlg && dlg.open) dlg.close();
+        return;
+      }
+      if (state.view !== 'record' || !state.trace) return;
+      const tag = (ev.target && ev.target.tagName) || '';
       if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
-      if (e.key === ' ' || e.code === 'Space') {
-        e.preventDefault();
-        togglePlay();
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        stepTo(1);
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        stepTo(-1);
-      } else if (e.key === 'r' || e.key === 'R') {
-        e.preventDefault();
-        rewind();
+      if (ev.key === '/' && state.viewMode === 'list') {
+        const s = document.getElementById('search');
+        if (s) {
+          ev.preventDefault();
+          s.focus();
+          s.select();
+        }
       }
     });
 
-    window.addEventListener('resize', () => {
-      if (state.view === 'session' && state.trace) {
-        drawWave();
-        drawMarker();
-      }
-    });
-
-    window.addEventListener('hashchange', route);
+    window.addEventListener('resize', () => {});
   }
 
   // ============================================================
   //  启动
   // ============================================================
   function init() {
-    bindEvents();
+    state.lang = loadPref('lang', 'zh') === 'en' ? 'en' : 'zh';
+    state.fontScale = Math.max(80, Math.min(140, Number(loadPref('fontScale', '100')) || 100));
+    document.documentElement.lang = state.lang === 'en' ? 'en' : 'zh-CN';
+    bind();
+    applyZoom();
+
     if (OFFLINE && window.__TRACE__) {
-      state.view = 'session';
-      resetUiForTrace();
-      applyTrace(window.__TRACE__);
-      ui.t = state.total;
-      renderSession();
-      document.title = window.__TRACE__.session.title + ' · 思考回放';
+      state.view = 'record';
+      setTrace(window.__TRACE__);
+      renderRecord();
+      document.title = state.trace.session.title + ' · ' + t('docTitleRecord');
       return;
     }
+
+    window.addEventListener('hashchange', route);
     state.homeTimer = setInterval(() => {
       if (state.view !== 'home' || document.hidden) return;
       const ae = document.activeElement;

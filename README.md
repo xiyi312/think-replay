@@ -1,15 +1,16 @@
 # 思考回放 · think-replay
 
-> 把 AI Agent 的思考过程，当作一段可以播放的轨迹来读。
+> 把一次 AI Agent 会话，摊成一份可以逐条核对的「执行记录」。
 
-一个跑在本机的小工具：读取 Agent 的会话记录，把 **思考 / 工具调用 / 工具结果 / 回复** 拆开，铺成一条可回放的时间线，用一个干净的浅色卡片网页展示出来。
+界面与信息层次参考「笔迹实验室 · 执行记录」（浅色卡片 + 蓝色主色）。读的是本机 Agent 的会话记录：**用户提问、思考、答复、命令、文件操作、工具、图片**，按发生顺序编号（A01、A02…），每一条都能展开看原文。
+
+![执行记录页](docs/screenshots/record.png)
 
 - **本地优先**：只监听 `127.0.0.1`，不请求任何外部网络，数据不出本机
-- **可插拔多 Agent**：核心只认统一的 Trace 模型；接一个新 Agent 只写一个 adapter，core 与界面一行不改
-- **可回放**：播放 / 倍速 / 拖时间轴 / 单步 / 只看某一轮 / 实时跟随正在跑的会话
-- **可带走**：导出单文件离线 HTML、Markdown、轨迹 PNG
-
-![会话页](docs/screenshots/session.png)
+- **可插拔多 Agent**：核心只认统一的 Trace 模型；接一个新 Agent 只写一个 adapter，core 与界面一行不改（目前内置 WorkBuddy 适配器）
+- **逐条可核对**：命令有深色「原命令 · shell 记录」块 + 自动「展开解释」+ 执行输出；工具参数 / 输出 / 用户的系统注入 / 记录字段 JSON 都能单独展开
+- **看清全局**：左侧目录按轮次分组，另有「技术对照」「文件与校验值」；右上角是整段会话的轨迹总览图（可放大、可保存 PNG）
+- **可带走**：导出 JSON、下载原始 JSONL、导出单文件离线 HTML（断网可开）
 
 ## 30 秒上手
 
@@ -23,16 +24,14 @@ node bin/think-replay.js serve          # 默认 http://127.0.0.1:5177，自动�
 # 或 npm start
 ```
 
-先跑一个 WorkBuddy 会话（默认读取 `~/.workbuddy/projects/**/*.jsonl`），再打开页面：历史会话与进行中的会话都会列出来；进行中的会话会**实时跟随**（SSE 监听文件变化）。
+先跑一个 WorkBuddy 会话（默认读取 `~/.workbuddy/projects/**/*.jsonl`），再打开页面：历史会话与进行中的会话都会列出来；进行中的会话会**实时跟随**（SSE 监听文件变化，自动同步）。
 
 | 命令 | 说明 |
 | --- | --- |
-| `think-replay serve [--port 5177] [--host 127.0.0.1] [--no-open]` | 启动本地回放服务（默认命令） |
+| `think-replay serve [--port 5177] [--host 127.0.0.1] [--no-open]` | 启动本地服务（默认命令） |
 | `think-replay list [--json]` | 列出本机所有 Agent 会话 |
 | `think-replay export <id \| id 片段 \| 标题片段> [--out 文件.html]` | 导出单文件离线 HTML |
 | `think-replay adapters` | 查看已注册的适配器 |
-
-全局安装后可以直接用 `think-replay`（`npm link` / `npm i -g .`）。只装了包没 link 时，用 `node bin/think-replay.js`。
 
 | 环境变量 | 默认 | 说明 |
 | --- | --- | --- |
@@ -40,28 +39,54 @@ node bin/think-replay.js serve          # 默认 http://127.0.0.1:5177，自动�
 
 ## 界面怎么读
 
-![详情与回放](docs/screenshots/detail.png)
+![展开与字段](docs/screenshots/command.png)
 
-- **顶栏**：仅在本机处理 · 使用说明（快捷键、回放规则都在里面）
-- **信息条**：会话标题、来源、模型、轮数 / 步数、思考 / 工具次数、真实跨度、时间；`更换会话`、`导出离线 HTML`
-- **左卡「原始对话」**：按时间线回放用户问题（系统注入默认折叠）、思考、工具调用（参数 + 结果）、回复；
-  下方是**活动时间轴**——柱子的高度代表长度 / 耗时，亮=已播、淡=未播，红色竖线是游标，可拖动定位
-- **右卡「思考轨迹」**：**每张卡 = 一轮**，折线 = 这一轮里每一步的起伏（高度 ≈ 思考字数 / 工具耗时），
-  点的颜色 = 步骤类型；下面的小 chip 是这轮每一步的缩略。点一张卡 = 只看这一轮
-- **左下 tabs**：
-  - `推理参数`：思考显示字数、工具参数截断、工具结果截断（只影响展示，不改写记录）
-  - `工具统计`：按工具名聚合调用次数、总耗时、失败数
-  - `步骤详情`：选中步骤的完整原文（思考全文 / 工具参数与结果 / 回复全文）
-- **右下「本次产出」**：最后一条回复的摘要 + 导出按钮（复制 Markdown / 导出 MD / 导出轨迹 PNG / 导出离线 HTML）
-- **复选框**：显示思考、工具参数、工具结果、折叠系统注入、只看当前轮
+**顶栏**
 
-三色约定：**紫色** = 思考　**红色** = 工具调用　**蓝色** = 回复（灰 = 备注）
+- 左：品牌（点回会话列表）
+- 右：`说明语言 EN / 中文`（只切换界面说明，不翻译记录正文）· `隐藏已标记 N` 开关 · `记录范围`（全部 / 仅某一轮）· `导出 JSON` · `原始文件`（下载原始 JSONL）· `A− / A+`（整页文字缩放）
 
-**回放轴 ≠ 真实时间**：真实时间动辄几分钟甚至跨天。回放轴把每一步压到 `0.15s–12s` 之间，所以回放总时长比顶部写的「跨度」短。默认倍速 4x，可选 1x–16x。打开时默认停在最新；按 ▶ 从头放。
+**标题区**
 
-**快捷键**：`空格` 播放 / 暂停　`←` `→` 上一步 / 下一步　`R` 回到开头
+- 面包屑：日期 / 会话回看（带实时跟随标记）
+- 大标题：会话标题 + 蓝色「执行记录」
+- 说明段：自动生成的记录概况（轮次、各类型条数、模型、起止时间）
+- 三个直达链接：`最后答复 →`、`最早输入 →`、`技术对照 →`
+- 右侧卡片：**轨迹取样**——整段会话的轨迹总览图，点开可放大（见下）
 
-**实时跟随**：正在写入的会话会自动同步（合并约 1s 一次，播放中延后推送，避免打断）。`切换会话` 回到列表。
+**提示条**：一句话说明怎么读 + `查看来源与缺项`
+
+**左侧「记录目录」**
+
+- `全部记录` 与每一轮（A / B / C…，带短标题与条数）；点一轮 = 只看这一轮
+- `技术对照`：记录总数、各类型计数、真实跨度、模型、已标记数；工具调用表（次数 / 总耗时 / 平均 / 失败 / 条形图）；类型分布；`导出 Markdown`
+- `文件与校验值`：记录里读写过的文件列表（路径、操作次数、最近条目、可跳转）
+
+**主区**
+
+- 搜索框（`/` 聚焦）：搜对话、命令、解释、参数、输出
+- 分类小标签：`全部 / 对话 / 思考 / 命令 / 文件 / 工具 / 图片与视频 / 出错`，各带当前计数；右侧 `已显示 / 总数 条`
+- `展开全部`：一次展开 / 收起当前可见条目
+- 分组（每轮一组）：字母徽章 + 标题 + `起止时间 · 命中/本轮 条` + 用户提问摘要
+- 每条记录一行：👁 标记按钮 · 编号（A01）· 类型标签 · 摘要 · 耗时 · 展开箭头
+
+**展开一条记录后能看到什么**
+
+| 类型 | 展开内容 |
+| --- | --- |
+| 用户 | 完整提问；`查看含系统注入的完整提问`（默认折叠，显示字数） |
+| 思考 | 完整思考原文（紫边引用块） |
+| 答复 / 备注 | 完整正文（Markdown 渲染） |
+| 命令 | 状态 · 耗时 · 工作目录；深色「**原命令 · shell 记录**」块；`展开解释`（自动生成这一步在做什么）；`执行输出`（字数 + Markdown 渲染） |
+| 工具 / 文件 / 图片 | 同上结构：参数块 + 解释 + 输出；图片显示缩略图，点击放大预览 |
+
+每条底部：`查看记录字段`（该条的结构化 JSON：编号、组、时间、耗时、参数元信息）· `复制`（复制原文 / 命令+输出）· `A01 ↗`（锚点链接，可直接发给别人定位到这一条）。
+
+**放大预览**：点右上「轨迹取样」缩略图或任何图片缩略图 → 全屏预览：滚轮缩放、拖拽移动、双击 1:1 / 适应、`保存 PNG`、`Esc` 关闭。
+
+**标记与隐藏**：点行首眼睛 = 标记（适合分享前藏敏感条目）；打开顶栏 `隐藏已标记` 后，被标记的条目不再显示。
+
+![技术对照](docs/screenshots/tech.png)
 
 ## 数据从哪来
 
@@ -71,16 +96,16 @@ WorkBuddy 把每个会话追加写到一个 JSONL 文件：
 ~/.workbuddy/projects/<工作区转义名>/<会话id>.jsonl      每行一条 JSON 记录
 ```
 
-`src/adapters/workbuddy.mjs` 的映射：
+`src/adapters/workbuddy.mjs` 的映射（→ 九种记录类型）：
 
-| 原生记录 | 归一事件 | 进入 Trace 后 |
+| 原生记录 | 归一事件 | 执行记录里的类型 |
 | --- | --- | --- |
-| `message` / `role=user` | `user` | 开新一轮；`<system-reminder>` 注入折叠，`<user_query>` 里的正文作为问题 |
-| `reasoning` 的 `rawContent[].reasoning_text` | `thinking` | 思考步骤 |
-| `function_call`（`name`、`arguments`、`callId`） | `tool_call` | 工具步骤（参数） |
-| `function_call_result`（`output.text`、`status`） | `tool_result` | 按 `callId` 配回上一步，带结果与状态 |
-| `message` / `role=assistant` 的 `output_text` | `assistant_text` | 回复步骤 |
-| `ai-title` | （仅取标题） | `session.title` |
+| `message` / `role=user` | `user` | **用户**（`<user_query>` 取正文；`<system-reminder>` 折叠成「系统注入」） |
+| `reasoning` 的 `rawContent[].reasoning_text` | `thinking` | **思考** |
+| `function_call`（`name`、`arguments`、`callId`） | `tool_call` | 按工具归类：Bash 等 → **命令**；Read / Write / Edit / Glob / Grep 等 → **文件**；ViewImage 或图片路径 → **图片与视频**；其余 → **工具** |
+| `function_call_result`（`output.text`、`status`） | `tool_result` | 按 `callId` 配回上一条，成为它的**执行输出**；`status` 非成功 → 计入 **出错** |
+| `message` / `role=assistant` 的 `output_text` | `assistant_text` | **答复** |
+| `ai-title` | （仅取标题） | 会话标题 |
 | `file-history-snapshot`、`context-usage`、`credit-usage` 等 | 忽略 | — |
 
 ## 架构
@@ -93,9 +118,11 @@ src/adapters/workbuddy.mjs  ──►  RawEvent[]  （六种归一事件，唯�
               │
               ▼
 src/core/build.mjs   buildTrace()  ──►  Trace { session, turns[], steps[] }
-              │                         轮次 / 工具配对 / 回放轴 / 统计 都在这层（与平台无关）
+              │                         轮次 / 工具配对 / 回放轴 / 统计都在这层（与平台无关）
               ▼
-src/server/server.mjs  ──►  /api/sessions · /api/trace/:id · /api/watch/:id (SSE) · /api/export/:id
+src/server/server.mjs  ──►  /api/sessions · /api/trace/:id · /api/watch/:id (SSE)
+                            /api/raw/:id（原始 JSONL）· /api/media/:id?path=（记录内图片预览）
+                            /api/export/:id（单文件离线 HTML）
               │
               ▼
 src/web/  （index.html + styles.css + app.js，纯静态、无构建、无外链资源）
@@ -113,13 +140,15 @@ src/
     index.mjs      适配器注册表（registerAdapter / getAdapter / listAdapters）
     workbuddy.mjs  WorkBuddy 适配器（内置，已实测）
   server/
-    server.mjs     本地 HTTP 服务 + SSE 实时跟随 + 静态页
+    server.mjs     本地 HTTP 服务 + SSE 实时跟随 + 记录内图片白名单 + 原始文件下载
     export.mjs     离线单文件 HTML：内联 CSS / JS / Trace 数据
   web/
-    index.html · styles.css · app.js   （浏览器侧 classic script，保持不变）
+    index.html · styles.css · app.js    执行记录页（本文件的界面）
 test/
   trace.test.mjs   node:test（core + WorkBuddy adapter，合成 fixture）
 ```
+
+**安全细节**：`/api/media` 只允许读取「这条会话的工具参数里出现过的路径」，其它一律 403；服务只绑定 `127.0.0.1`。
 
 ### 统一模型（Trace）
 
@@ -128,45 +157,58 @@ Session { id, title, source, model, cwd, startedAt, endedAt, durationMs, playbac
 Turn    { index, user, counts, durationMs, rel, dur, steps[] }
 Step    { index, n, turnIndex, kind: 'thinking' | 'tool' | 'reply' | 'note',
           at, endedAt, durationMs,           // 真实时间
-          rel, dur,                          // 回放轴上的位置与长度
+          rel, dur,                          // 回放轴（供摘要 / 顺序用）
           text, chars,                       // 思考 / 回复 / 备注 正文
           tool: { callId, name, args, argsText, argsChars,
                   resultText, resultChars, status: 'running' | 'ok' | 'error',
                   ok, durationMs } }
 ```
 
-`Trace.steps` 是给时间轴 / 游标用的轻量摘要；`Trace.turns[].steps` 是带全文的完整步骤。
+`Trace.steps` 是轻量摘要；`Trace.turns[].steps` 是带全文的完整步骤。界面把 `turns[].user` 与 `steps` 混排成执行记录条目（A01…）。
 
 ## 新增一个 Agent 适配器
 
-内置适配器：**WorkBuddy**（`workbuddy`）。Claude Code、Codex、OpenCode 等欢迎按同样的契约加，见 **[docs/adapters.md](docs/adapters.md)**（含接口说明、最小模板、常见 Agent 记录对照与坑）。
+内置适配器：**WorkBuddy**（`workbuddy`）。Claude Code、Codex、OpenCode 等欢迎按同样的契约加，见 **[docs/adapters.md](docs/adapters.md)**（接口说明、最小模板、常见 Agent 记录对照与坑）。
 
 要点：新建 `src/adapters/<agent>.mjs`，导出符合契约的对象，在 `src/adapters/index.mjs` 末尾 `registerAdapter(...)` 一行即可 —— core、server、界面全都不用改。
 
 ## 开发 / 测试
 
 ```bash
-npm test        # 内部是 node --test：core + WorkBuddy adapter 的单元测试
+npm test        # 内部是 node --test：core + WorkBuddy adapter 的单元测试（合成 fixture）
 ```
 
-- 测试用合成 fixture（`test/fixtures/`），不包含任何真实用户会话数据，不依赖网络。
-- 界面已用真实 WorkBuddy 会话做过端到端验证（含 2836 步 / 173 轮的超大会话、离线导出、PNG/MD 导出与实时跟随）。
+- 测试不依赖网络；`test/fixtures/` 全部是合成数据，不含真实会话。
+- 界面用真实 WorkBuddy 会话做过端到端验证（Playwright + 本机 Edge headless，60 项检查）：首页、记录页、展开/收起、分类、搜索、只看某轮、标记与隐藏已标记、技术对照、文件视图、放大预览、中英切换、A±、导出 JSON / Markdown、原始文件、锚点定位、2836 步 / 173 轮的超大会话（默认只渲染前 400 条 + 「显示更多」）、离线单文件在新窗口可展开。
 
-![大文件](docs/screenshots/big.png)
+![大记录](docs/screenshots/big.png)
 
 ## 隐私
 
 - 只读本机会话文件；HTTP 服务只绑定 `127.0.0.1`
 - 页面不引入任何外部资源（无 CDN、无统计、无外链字体）
-- 导出的离线 HTML / PNG / Markdown 都是本地生成的文件，放哪由你决定
-- 仓库里的 fixture 全部是合成数据
+- 「原始文件」下载的是会话原始 JSONL；「导出 JSON」「离线 HTML」「轨迹 PNG」都是本地生成的文件
+- 轨迹缩略图是根据记录生成的折线图，不是录屏、也不是视频
+
+## 和「笔迹实验室」的对应关系
+
+| 笔迹实验室 · 执行记录 | 本工具（通用 Agent 记录） |
+| --- | --- |
+| 视频、鼠标轨迹、画面像素 | Agent 的会话记录：思考、命令、工具参数与输出；轨迹图 = 按步骤生成的折线总览（Canvas） |
+| 分组 A / S（两个任务） | 分组 A / B / C…（每一轮对话一组） |
+| 类型：用户 / 进展 / 命令 / 视频 / 图片 / 协作 | 用户 / 答复 / 思考 / 命令 / 文件 / 工具 / 图片 / 备注 |
+| 原命令深色块、展开解释、执行输出 | 相同（深色「原命令 · shell 记录」+ 自动解释 + Markdown 输出） |
+| 说明语言 EN / 中文、隐藏已标记、记录范围、导出 JSON、原始文件包 | 相同（说明语言只切界面说明，不翻译记录正文） |
+| 视频 / 图片点击放大预览 | 轨迹图与记录内图片都可点开放大（滚轮、拖拽、保存 PNG） |
+| 预算、页码等专用统计 | 无对应；已知缺项在「查看来源与缺项」里逐条写明（无录屏、无鼠标轨迹、无翻译、系统注入只留预览等） |
 
 ## 路线图
 
 - [ ] Claude Code / Codex / OpenCode 适配器
-- [ ] 会话内搜索、给关键步骤打标
-- [ ] 每轮耗时 / 思考字数分布统计
-- [ ] 深色主题
+- [ ] 文件与校验值：真实 SHA-256（对仍存在的小文件）
+- [ ] 「原始文件包」：把原始 JSONL + 相关图片打成一个 zip
+- [ ] 深色主题、更多快捷键
+- [ ] 视频 / 帧序列类记录的预览
 
 ## License
 
