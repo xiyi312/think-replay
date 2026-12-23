@@ -84,6 +84,7 @@ test('workbuddy.readSession + buildTrace: 轮次 / 步骤 / 工具配对 / 回�
     tools: 3,
     replies: 2,
     notes: 0,
+    internal: 0,
     chars: trace.session.counts.chars,
     turns: 2,
     users: 2,
@@ -199,4 +200,52 @@ test('translate: 围栏代码块不送翻译，行内代码与 URL 用占位符�
   assert.deepEqual(items, ['`git push`', 'https://example.com/a']);
   // 回填时容忍 Google 插入的零宽空格
   assert.equal(tr._internals.restoreInline('运行⟦0⟧并打开\u200b⟦1⟧。', items), '运行`git push`并打开https://example.com/a。');
+});
+
+// ---------- 内部事件（后台任务通知 / 上下文摘要）不算新的用户轮 ----------
+test('workbuddy: 识别 user 角色里的内部注入', () => {
+  assert.equal(wb.internalKindOfUserText('<task-notification>\n<task-id>x</task-id>\n</task-notification>'), 'task');
+  assert.equal(
+    wb.internalKindOfUserText('<system-reminder data-role="additional-data">\n<current_time>now</current_time>\n</system-reminder>\n<task-notification><status>failed</status></task-notification>'),
+    'task'
+  );
+  assert.equal(wb.internalKindOfUserText('<cb_summary>\nSummary of the conversation so far\n</cb_summary>'), 'summary');
+  assert.equal(wb.internalKindOfUserText('<system-reminder>x</system-reminder>\n<user_query>修一下 bug</user_query>'), '');
+  assert.equal(wb.internalKindOfUserText('再补一个单测'), '');
+  assert.equal(wb.internalKindOfUserText('<user_query>顺便看下 <task-notification> 怎么处理</user_query>'), '');
+});
+
+test('buildTrace: internal 事件留在当前轮，不增加 turns，并记录 subtype', () => {
+  const trace = buildTrace({
+    session: { title: '内部事件测试' },
+    events: [
+      { at: 1000, kind: 'user', text: '<user_query>修一下登录</user_query>' },
+      { at: 2000, kind: 'thinking', text: '先看代码' },
+      { at: 3000, kind: 'internal', subtype: 'task', text: '<task-notification><status>failed</status></task-notification>' },
+      { at: 4000, kind: 'thinking', text: '后台任务失败，继续' },
+      { at: 5000, kind: 'internal', subtype: 'summary', text: '<cb_summary>摘要</cb_summary>' },
+      { at: 6000, kind: 'user', text: '<user_query>补个测试</user_query>' },
+    ],
+  });
+  assert.equal(trace.turns.length, 2);
+  assert.equal(trace.session.counts.turns, 2);
+  assert.equal(trace.session.counts.internal, 2);
+  const t1 = trace.turns[0];
+  assert.equal(t1.steps.filter((s) => s.kind === 'internal').length, 2);
+  assert.equal(t1.steps.find((s) => s.kind === 'internal').internalKind, 'task');
+  const ints = t1.steps.filter((s) => s.kind === 'internal');
+  assert.equal(ints.length, 2);
+  assert.equal(ints[1].internalKind, 'summary');
+  assert.equal(trace.turns[1].user.text, '补个测试');
+});
+
+test('buildTrace: 只有内部事件、还没有用户消息时不丢内容', () => {
+  const trace = buildTrace({
+    session: { title: '空开场' },
+    events: [{ at: 1000, kind: 'internal', subtype: 'task', text: '<task-notification>x</task-notification>' }],
+  });
+  assert.equal(trace.turns.length, 1);
+  assert.equal(trace.turns[0].user, null);
+  assert.equal(trace.turns[0].steps[0].kind, 'internal');
+  assert.equal(trace.session.counts.internal, 1);
 });

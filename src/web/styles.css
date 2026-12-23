@@ -178,6 +178,15 @@ button { cursor: pointer; }
 .rail-badge.all { font-size: 10px; }
 .rail-badge.wide { font-size: 8.5px; letter-spacing: 0; font-weight: 800; }
 .rail-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-sum { font-size: 11px; color: #9aa5b8; margin: -3px 4px 8px; line-height: 1.5; }
+.rail-sub { margin-left: 18px; width: calc(100% - 18px); padding: 4px 6px 4px 4px; gap: 5px; font-size: 11.8px; color: #64748b; position: relative; }
+.rail-sub::before { content: ''; position: absolute; left: -8px; top: 0; bottom: 0; width: 1px; background: #e3e9f2; }
+.rail-sub:hover { background: #eef2f8; }
+.rail-sub.active { background: #eef4ff; color: var(--blue); }
+.rail-sub-ico { flex: none; width: 12px; text-align: center; color: #a8b4c5; font-size: 11px; line-height: 1; }
+.rail-sub-badge { flex: none; font-size: 9.8px; font-weight: 700; color: #64748b; background: #edf1f6; border-radius: 4px; padding: 1px 5px; line-height: 1.55; }
+.rail-sub.active .rail-sub-badge { background: var(--blue-soft); color: var(--blue); }
+.rail-sub i { font-size: 10.5px; }
 .rail-item i { font-style: normal; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; flex: none; }
 .rail-item.active i { color: var(--blue); }
 .rail-sep { height: 1px; background: var(--line-soft); margin: 12px 4px; }
@@ -209,6 +218,27 @@ button { cursor: pointer; }
 .gh-range { margin-left: auto; font-size: 11.5px; color: #8492a6; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .group-desc { margin: 0 0 10px 31px; font-size: 12.3px; color: #6a788e; line-height: 1.62; word-break: break-word; }
 
+/* 内部子阶段（Agent 内部循环）：在所属轮次下缩进 */
+.subphase { margin: 12px 0 4px 26px; padding-left: 13px; border-left: 2px solid #e3e9f2; }
+.subphase-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 7px 2px; font-size: 11.8px; color: #5f6f86; }
+.sp-branch { color: #a8b4c5; font-size: 12px; }
+.sp-badge { font-size: 10px; font-weight: 700; color: #526074; background: #edf1f6; border-radius: 4px; padding: 1px 6px; line-height: 1.6; }
+.sp-title { font-weight: 600; color: #475569; }
+.sp-meta { margin-left: auto; font-size: 10.8px; color: #93a0b2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.subphase .entries { gap: 6px; }
+.subphase .entry { background: #fcfdff; border-color: #e8edf4; }
+.subphase .entry.open { background: #fff; }
+.internal-box { display: flex; flex-direction: column; gap: 6px; background: #f8fafc; border: 1px dashed #cfd8e3; border-radius: 9px; padding: 9px 12px; }
+.internal-head { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 11.8px; }
+.internal-badge { font-size: 10px; font-weight: 700; color: #526074; background: #e9eef5; border-radius: 4px; padding: 1px 6px; }
+.internal-title { font-weight: 700; color: #334155; }
+.internal-status { font-size: 10.5px; font-weight: 600; color: #0f766e; background: #e6f6f2; border-radius: 4px; padding: 1px 6px; }
+.internal-status.fail { color: var(--red); background: var(--red-soft); }
+.internal-chars { margin-left: auto; font-size: 10.8px; color: #93a0b2; font-variant-numeric: tabular-nums; }
+.internal-desc { margin: 0; font-size: 12.2px; color: #6a788e; line-height: 1.65; }
+.internal-text { font-size: 12.6px; line-height: 1.68; color: #334155; max-height: 420px; overflow: auto; white-space: pre-wrap; }
+.internal-note { margin: 0; font-size: 11px; color: #93a0b2; }
+
 .entries { display: flex; flex-direction: column; gap: 8px; }
 .entry { background: #fff; border: 1px solid var(--line); border-radius: 10px; transition: border-color 0.15s, box-shadow 0.15s; scroll-margin-top: 84px; }
 .entry:hover { border-color: #cfd9e8; }
@@ -237,6 +267,9 @@ button { cursor: pointer; }
 .tag-note { background: #f1f4f8; color: #6b7789; }
 .tag-collab { background: #f3e8ff; color: #7c3aed; }
 .tag-video { background: #e0f5f8; color: #0b8197; }
+.tag-internal { background: #eef2f7; color: #526074; border: 1px dashed #cfd8e3; }
+.bar-internal { background: #64748b !important; }
+.pill.p-internal { background: #eef2f7; color: #526074; }
 .e-sum { flex: 1; min-width: 0; font-size: 13.2px; font-weight: 500; color: #1d2939; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .entry.open .e-sum { color: #0b1220; font-weight: 600; }
 .e-meta { flex: none; font-size: 11.5px; color: #8a94a6; font-variant-numeric: tabular-nums; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }

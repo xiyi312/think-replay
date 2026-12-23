@@ -13,6 +13,7 @@
 - **本地优先**：只监听 `127.0.0.1`；默认不发起任何外部请求。只有你在某一条上点「中文」译文按钮时，才把这一条的文本发给翻译源（默认 Google 翻译，可改成自己的本机 LLM，也可整体关闭）
 - **可插拔多 Agent**：核心只认统一的 Trace 模型；接一个新 Agent 只写一个 adapter，core 与界面一行不改（内置 **WorkBuddy** 与 **WorkBuddy AI** 两个适配器；OpenCode 等有会话后按同一契约接入）
 - **逐条可核对**：命令有深色「原命令 · shell 记录」块 + 自动「展开解释」+ 执行输出（带 `退出码 N`）；输出里提到的本地图片会直接出缩略图，点了放大；工具参数 / 输出 / 用户的系统注入 / 记录字段 JSON 都能单独展开
+- **区分真实提问与 Agent 内部循环**：左侧目录只按你真正发的提问分轮；由 `<task-notification>` 后台任务通知、`<cb_summary>` 上下文摘要触发的自动续跑缩进挂在所属轮次下面（`↳ 内部 1 后台任务通知 · 失败`），不算新的一轮，可单独点开查看这一段
 - **逐条译文**：英文的思考 / 回复 / 命令输出，展开后点正文上方的 `EN | 中文`（旁边写着「思考过程 · 译文」「执行输出 · 译文」）只翻译这一条，点 `EN` 切回原文；EN 界面下中文条目则是 `中文 | EN`；条目之间互不影响，译文不写回 Trace、缓存在本机
 - **看清全局**：左侧目录按轮次分组，另有「技术对照」「文件与校验值」；右上角是整段会话的轨迹总览图（可放大、可保存 PNG）
 - **可带走**：导出 JSON、下载「原始文件包」（zip：原始 JSONL + 记录里引用且仍存在的图片）、导出单文件离线 HTML（断网可开）
@@ -105,23 +106,31 @@ node bin/think-replay.js serve --port 5178
 
 **左侧「记录目录」**
 
+- 顶部一行摘要：`共 N 轮对话 · M 次内部`（M = 后台任务通知 / 上下文摘要等 Agent 内部事件）
 - `全部记录` 与每一轮（A / B / C…，带短标题与条数）；点一轮 = 只看这一轮
+- 真实用户轮次下面缩进列出 **Agent 内部子项**（`↳ 内部 1 后台任务通知 · 失败 3`）：由后台任务通知 / 上下文摘要触发的续跑；点一项 = 只看这一段（记录范围下拉同步为该轮）
 - `技术对照`：记录总数、各类型计数、真实跨度、模型、已标记数；工具调用表（次数 / 总耗时 / 平均 / 失败 / 条形图）；类型分布；`导出 Markdown`
 - `文件与校验值`：记录里读写过的文件列表（路径、操作次数、最近条目、可跳转）
 
 **主区**
 
 - 搜索框（`/` 聚焦）：搜对话、命令、解释、参数、输出
-- 分类小标签：`全部 / 对话 / 思考 / 命令 / 文件 / 工具 / 协作 / 图片与视频 / 出错`，各带当前计数（协作、出错为 0 时不显示）；右侧 `已显示 / 总数 条`
+- 分类小标签：`全部 / 对话 / 思考 / 命令 / 文件 / 工具 / 协作 / 内部 / 图片与视频 / 出错`，各带当前计数（协作、内部、出错为 0 时不显示）；右侧 `已显示 / 总数 条`
 - `展开全部`：一次展开 / 收起当前可见条目
-- 分组（每轮一组）：字母徽章 + 标题 + `起止时间 · 命中/本轮 条` + 用户提问摘要
+- 分组（每轮一组）：字母徽章 + 标题 + `起止时间 · 命中/本轮 条`（有内部事件时追加 `· 内部事件 N`）+ 用户提问摘要
+- 轮内若夹着 Agent 内部循环，会插入一个缩进子阶段：左侧竖线 + `↳ 内部 1 后台任务通知 · 失败 · 时间 · N 条`，其下条目略缩进、卡片底色更淡，和该轮真正的主线区分开
 - 每条记录一行：👁 标记按钮 · 编号（A01）· 类型标签 · 摘要 · 耗时 · 展开箭头
+
+![真实轮次与内部循环的层级](docs/screenshots/hierarchy.png)
+
+![单独查看一个内部子阶段](docs/screenshots/hierarchy-sub.png)
 
 **展开一条记录后能看到什么**
 
 | 类型 | 展开内容 |
 | --- | --- |
 | 用户 | 完整提问；`查看含系统注入的完整提问`（默认折叠，显示字数） |
+| 内部 | 虚线卡片：`内部 · 后台任务通知 · 失败` 等标签 + 字数 + 原始通知 / 摘要正文（上下文摘要超 4000 字只预览前 4000 字，复制或原始文件可看全文） |
 | 思考 | 完整思考原文（紫边引用块） |
 | 答复 / 备注 | 完整正文（Markdown 渲染） |
 | 命令 | `退出码 N`（从输出里的 `Exit Code` 解析）· 耗时 · 工作目录；深色「**原命令 · shell 记录**」块；`展开解释`（自动生成这一步在做什么）；`执行输出`（字数 + Markdown 渲染）；输出里提到的本地图片显示缩略图 |
@@ -198,11 +207,12 @@ WorkBuddy 把每个会话追加写到一个 JSONL 文件：
 | `workbuddy` | WorkBuddy | `~/.workbuddy/projects/**/*.jsonl` |
 | `workbuddy-ai` | WorkBuddy AI | `~/.workbuddy-ai/projects/**/*.jsonl` |
 
-会话 id 分别带 `workbuddy:` / `workbuddy-ai:` 前缀，互不冲突。字段映射（→ 九种记录类型）：
+会话 id 分别带 `workbuddy:` / `workbuddy-ai:` 前缀，互不冲突。字段映射（→ 十种记录类型）：
 
 | 原生记录 | 归一事件 | 执行记录里的类型 |
 | --- | --- | --- |
-| `message` / `role=user` | `user` | **用户**（`<user_query>` 取正文；`<system-reminder>` 折叠成「系统注入」） |
+| `message` / `role=user`，含 `<user_query>` 或裸文本 | `user` | **用户**（`<user_query>` 取正文；`<system-reminder>` 折叠成「系统注入」） |
+| `message` / `role=user`，是 `<task-notification>` / `<cb_summary>` | `internal`（`subtype: 'task' \| 'summary'`） | **内部**（不算新用户轮，归入当前轮；前端按内部事件在目录与列表里做缩进子阶段） |
 | `reasoning` 的 `rawContent[].reasoning_text` | `thinking` | **思考** |
 | `function_call`（`name`、`arguments`、`callId`） | `tool_call` | 按工具归类：Bash 等 → **命令**；Read / Write / Edit / Glob / Grep 等 → **文件**；Agent / Task 系列 → **协作**；ViewImage 或图片路径 → **看图 / 视频**（图片与视频）；其余 → **工具** |
 | `function_call_result`（`output.text`、`status`） | `tool_result` | 按 `callId` 配回上一条，成为它的**执行输出**；`status` 非成功或输出里的 `Exit Code` 非 0 → 计入 **出错** |
@@ -262,7 +272,8 @@ examples/
 ```js
 Session { id, title, source, model, cwd, startedAt, endedAt, durationMs, playbackMs, counts }
 Turn    { index, user, counts, durationMs, rel, dur, steps[] }
-Step    { index, n, turnIndex, kind: 'thinking' | 'tool' | 'reply' | 'note',
+Step    { index, n, turnIndex, kind: 'thinking' | 'tool' | 'reply' | 'note' | 'internal',
+          internalKind: '' | 'task' | 'summary' | 'other',   // 仅 internal
           at, endedAt, durationMs,           // 真实时间
           rel, dur,                          // 回放轴（供摘要 / 顺序用）
           text, chars,                       // 思考 / 回复 / 备注 正文
@@ -289,8 +300,8 @@ npm test        # 内部是 node --test：core + 两个内置 adapter 的单元�
 
 - 测试不依赖网络；`test/fixtures/` 与 `examples/demo/` 全部是合成数据，不含真实会话。
 - 仅使用 Node 内置模块（`node:http` / `node:fs` / `node:path` / `node:url` / `node:test`），没有 `node_modules` 需要安装。
-- 单测 8/8（含翻译语言判断、代码块/行内代码保护）；逐条译文端到端 24/24（`examples/demo` 合成数据：API 校验、EN/中文按钮与「思考过程 · 译文」标注、原文回切、缓存命中、条目间状态独立、中文不误翻、命令输出标注「执行输出 · 译文」并独立翻译、EN 界面中文条目译成英文）
-- 界面用真实 WorkBuddy / WorkBuddy AI 会话做过端到端验证（Playwright + 本机 Edge headless，76 项检查）：首页 Agent 侧栏（全部 / WorkBuddy / WorkBuddy AI 过滤与计数）、记录页、展开/收起、分类（含协作）、搜索、只看某轮、标记与隐藏已标记、技术对照、文件视图、轨迹/图片放大预览、看图条目 `/api/media` 200、命令退出码、中英切换、A±、导出 JSON / Markdown、原始文件包 zip 完整性、锚点定位、2836 步 / 173 轮的超大会话（默认只渲染前 400 条 + 「显示更多」）、离线单文件在新窗口可展开、WorkBuddy AI 会话（710 步）可正常打开。
+- 单测 11/11（含翻译语言判断、代码块/行内代码保护、`<task-notification>` / `<cb_summary>` 识别与 internal 事件不增轮次）；层级端到端 23/23（`examples/demo` 合成数据：真实 4 轮 vs 内部 1 次、缩进子项、单独看内部阶段、内部卡片、`内部` 分类过滤、记录范围同步）；逐条译文端到端 24/24（`examples/demo` 合成数据：API 校验、EN/中文按钮与「思考过程 · 译文」标注、原文回切、缓存命中、条目间状态独立、中文不误翻、命令输出标注「执行输出 · 译文」并独立翻译、EN 界面中文条目译成英文）
+- 界面用真实 WorkBuddy / WorkBuddy AI 会话做过端到端验证（Playwright + 本机 Edge headless，76 项检查）：首页 Agent 侧栏（全部 / WorkBuddy / WorkBuddy AI 过滤与计数）、记录页、展开/收起、分类（含协作）、搜索、只看某轮、标记与隐藏已标记、技术对照、文件视图、轨迹/图片放大预览、看图条目 `/api/media` 200、命令退出码、中英切换、A±、导出 JSON / Markdown、原始文件包 zip 完整性、锚点定位、2836 步的超大会话（含嵌套内部阶段，默认只渲染前 400 条 + 「显示更多」）、离线单文件在新窗口可展开、WorkBuddy AI 会话（710 步）可正常打开。
 - 文档里的截图由 `examples/demo/` 的合成数据生成（`Demo-Model-1`），可复现。
 
 ![大记录](docs/screenshots/big.png)

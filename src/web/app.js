@@ -63,6 +63,21 @@
       notice: '原命令、工具参数、执行输出都可以逐条展开核对；思考与系统注入默认折叠。点单条展开原文，点左侧目录切换分组或看对照，点上方缩略图放大预览。',
       sourceLink: '查看来源与缺项',
       railTitle: '记录目录',
+      railSummary: '{turns} 轮对话 · {internal} 次内部',
+      railSummaryNoInternal: '{turns} 轮对话',
+      internalBadge: '内部',
+      internalSubBadge: '内部 {n}',
+      internalPhase: '内部 #{n}',
+      internalTask: '后台任务通知',
+      internalSummary: '上下文摘要',
+      internalSummaryDesc: '上下文已压缩，以下是续接前文用的摘要',
+      internalOther: 'Agent 内部事件',
+      internalCount: '内部事件 {n}',
+      internalPreviewNote: '仅预览前 4000 字（复制或原始文件可看全文）',
+      heroInternalFragment: '、内部事件 {n} 次',
+      tagInternal: '内部',
+      catInternal: '内部',
+      statInternal: '内部事件',
       allRecords: '全部记录',
       railAllBadge: '全',
       techTitle: '技术对照',
@@ -114,7 +129,7 @@
       promptInjected: '系统注入 {n} 字 · 已折叠',
       turnN: '第 {n} 轮',
       groupDesc: '用户提问：「{q}」 · 本轮 {steps} 条记录 · 用时 {dur}',
-      heroDesc: '共 {turns} 轮、{steps} 条记录：思考 {thinking}、对话 {dialog}、命令 {cmd}、文件 {file}、工具 {tool}、协作 {collab}、图片与视频 {media}；模型 {model}；{start} 至 {end}。原始记录、思考与工具输出均按原文呈现，可逐条核对。',
+      heroDesc: '共 {turns} 轮、{steps} 条记录：思考 {thinking}、对话 {dialog}、命令 {cmd}、文件 {file}、工具 {tool}、协作 {collab}、图片与视频 {media}{internal}；模型 {model}；{start} 至 {end}。原始记录、思考与工具输出均按原文呈现，可逐条核对。',
       ovHeader: '思考回放 · 轨迹图',
       ovEmpty: '这次会话还没有步骤',
       ovFooter: '本机生成',
@@ -212,6 +227,21 @@
       notice: 'Commands, tool arguments and outputs can be expanded entry by entry; thinking and system context are folded by default. Click an entry for the original text, the left rail to switch groups or open the technical view, and the thumbnail above to zoom the preview.',
       sourceLink: 'Sources & gaps',
       railTitle: 'Record index',
+      railSummary: '{turns} turns · {internal} internal',
+      railSummaryNoInternal: '{turns} turns',
+      internalBadge: 'Internal',
+      internalSubBadge: 'Internal {n}',
+      internalPhase: 'Internal #{n}',
+      internalTask: 'Background task notice',
+      internalSummary: 'Context summary',
+      internalSummaryDesc: 'Conversation was compacted; this summary carries context forward',
+      internalOther: 'Agent internal event',
+      internalCount: '{n} internal',
+      internalPreviewNote: 'Previewing first 4,000 chars (copy or raw file for full text)',
+      heroInternalFragment: ', {n} internal events',
+      tagInternal: 'Internal',
+      catInternal: 'Internal',
+      statInternal: 'Internal events',
       allRecords: 'All entries',
       railAllBadge: 'All',
       techTitle: 'Technical view',
@@ -263,7 +293,7 @@
       promptInjected: 'system context {n} chars · folded',
       turnN: 'Turn {n}',
       groupDesc: 'User prompt: “{q}” · {steps} entries in this turn · {dur}',
-      heroDesc: '{turns} turns, {steps} entries: {thinking} thinking, {dialog} dialogue, {cmd} commands, {file} files, {tool} tools, {collab} collab, {media} media; model {model}; {start} – {end}. Original text, thinking and tool output are shown as recorded and can be checked one by one.',
+      heroDesc: '{turns} turns, {steps} entries: {thinking} thinking, {dialog} dialogue, {cmd} commands, {file} files, {tool} tools, {collab} collab, {media} media{internal}; model {model}; {start} – {end}. Original text, thinking and tool output are shown as recorded and can be checked one by one.',
       ovHeader: 'think-replay · trace map',
       ovEmpty: 'No steps in this session yet',
       ovFooter: 'generated locally',
@@ -409,6 +439,7 @@
     // 记录页
     viewMode: 'list', // list | tech | files
     scope: 'all', // 'all' | turnIndex
+    phaseScope: null, // 仅看某轮下的某个内部阶段（phaseIndex）
     cat: 'all',
     q: '',
     hideMarked: false,
@@ -491,6 +522,7 @@
   }
 
   function classifyStep(step) {
+    if (step.kind === 'internal') return { kind: 'internal', cat: 'internal' };
     if (step.kind === 'thinking') return { kind: 'thinking', cat: 'thinking' };
     if (step.kind === 'reply') return { kind: 'reply', cat: 'dialog' };
     if (step.kind === 'note') return { kind: 'note', cat: 'dialog' };
@@ -549,12 +581,18 @@
 
     (trace.turns || []).forEach((turn, gi) => {
       const letter = letterFor(gi);
-      const group = { index: turn.index, letter, turn, entries: [] };
+      const group = { index: turn.index, letter, turn, entries: [], phases: [], internalCount: 0 };
       const raw = [];
       if (turn.user) {
-        raw.push({ kind: 'user', cat: 'dialog', user: turn.user, step: null, tool: null, at: turn.user.at || turn.startedAt, durationMs: 0, failed: false });
+        raw.push({ kind: 'user', cat: 'dialog', user: turn.user, step: null, tool: null, at: turn.user.at || turn.startedAt, durationMs: 0, failed: false, _phase: 0 });
       }
+      let phaseIdx = 0;
       for (const s of turn.steps || []) {
+        // 内部事件（后台任务通知 / 上下文摘要）开启一个新的缩进子阶段，仍属于同一轮用户对话
+        if (s.kind === 'internal') {
+          phaseIdx++;
+          group.internalCount++;
+        }
         const c = classifyStep(s);
         const ec = s.tool ? exitCodeOf(s.tool) : null;
         raw.push({
@@ -568,16 +606,28 @@
           at: s.at,
           durationMs: s.durationMs || 0,
           failed: !!(s.tool && (s.tool.ok === false || (ec !== null && ec !== 0))),
+          _phase: phaseIdx,
         });
       }
+      const phaseMap = new Map();
       raw.forEach((it, i) => {
         it.key = letter + pad(i + 1);
         it.group = group;
         it.turnIndex = turn.index;
+        it.phaseIndex = it._phase;
+        delete it._phase;
+        let ph = phaseMap.get(it.phaseIndex);
+        if (!ph) {
+          ph = { index: it.phaseIndex, entries: [], internal: null };
+          phaseMap.set(it.phaseIndex, ph);
+        }
+        ph.entries.push(it);
+        if (it.kind === 'internal') ph.internal = it;
         group.entries.push(it);
         entries.push(it);
         byKey.set(it.key, it);
       });
+      group.phases = Array.from(phaseMap.values()).sort((a, b) => a.index - b.index);
       if (group.entries.length) groups.push(group);
 
       for (const e of group.entries) {
@@ -597,7 +647,7 @@
   }
 
   function countsOf(entries) {
-    const c = { all: entries.length, dialog: 0, thinking: 0, command: 0, file: 0, tool: 0, collab: 0, media: 0, failed: 0 };
+    const c = { all: entries.length, dialog: 0, thinking: 0, command: 0, file: 0, tool: 0, collab: 0, media: 0, internal: 0, failed: 0 };
     for (const e of entries) {
       if (c[e.cat] != null) c[e.cat]++;
       if (e.failed) c.failed++;
@@ -605,8 +655,46 @@
     return c;
   }
 
+  // ---------- 内部事件文案 ----------
+  function decodeEntities(s) {
+    return String(s == null ? '' : s)
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&');
+  }
+  function internalInfo(e) {
+    const text = (e && e.step && e.step.text) || '';
+    const kind = (e && e.step && e.step.internalKind) || 'other';
+    if (kind === 'task') {
+      const st = /<status>\s*([^<]+?)\s*<\/status>/i.exec(text);
+      const rawStatus = st ? st[1].trim() : '';
+      let status = '';
+      if (/fail|error/i.test(rawStatus)) status = t('statusFail');
+      else if (/complete|success|ok/i.test(rawStatus)) status = t('statusOk');
+      else status = rawStatus;
+      let summary = '';
+      const sm = /<summary>([\s\S]*?)<\/summary>/i.exec(text) || /<summary>([^<]+)/i.exec(text);
+      if (sm) summary = decodeEntities(sm[1].replace(/\s+/g, ' ').trim());
+      return { kind, label: t('internalTask'), status, rawStatus, summary, text };
+    }
+    if (kind === 'summary') {
+      return { kind, label: t('internalSummary'), status: '', rawStatus: '', summary: t('internalSummaryDesc'), text };
+    }
+    return { kind, label: t('internalOther'), status: '', rawStatus: '', summary: oneL(text, 80), text };
+  }
+
+  function internalRailLabel(e) {
+    return internalInfo(e).label;
+  }
+
   // ---------- 条目文案 ----------
   function summaryOf(e) {
+    if (e.kind === 'internal') {
+      const info = internalInfo(e);
+      return info.label + (info.status ? ' · ' + info.status : '') + (info.summary && info.kind !== 'summary' ? ' · ' + oneL(info.summary, 40) : '');
+    }
     const lang = state.lang;
     if (e.kind === 'user') return (lang === 'en' ? 'Prompt: ' : '提问：') + oneL(e.user.text || '', 34);
     if (e.kind === 'thinking' || e.kind === 'reply' || e.kind === 'note') return oneL(e.step && e.step.text, 44);
@@ -662,6 +750,7 @@
       failed: e.failed || undefined,
     };
     if (e.user) rec.user = { textChars: (e.user.text || '').length, hasInjected: !!e.user.hasInjected, injectedChars: e.user.injectedChars || 0 };
+    if (e.kind === 'internal') rec.internalKind = (e.step && e.step.internalKind) || 'other';
     if (e.step && e.step.chars) rec.chars = e.step.chars;
     if (e.tool) {
       rec.tool = {
@@ -678,7 +767,7 @@
 
   function copyTextOf(e) {
     if (e.kind === 'user') return e.user.text || '';
-    if (e.kind === 'thinking' || e.kind === 'reply' || e.kind === 'note') return (e.step && e.step.text) || '';
+    if (e.kind === 'internal' || e.kind === 'thinking' || e.kind === 'reply' || e.kind === 'note') return (e.step && e.step.text) || '';
     const tool = e.tool || {};
     const a = tool.args && typeof tool.args === 'object' ? tool.args : {};
     const head = e.kind === 'command' ? '$ ' + (a.command || a.cmd || tool.argsText || '') : tool.argsText || '';
@@ -691,6 +780,7 @@
   function scopedEntries() {
     let arr = state.model.entries;
     if (state.scope !== 'all') arr = arr.filter((e) => e.turnIndex === state.scope);
+    if (state.scope !== 'all' && state.phaseScope != null) arr = arr.filter((e) => e.phaseIndex === state.phaseScope);
     if (state.hideMarked) arr = arr.filter((e) => !state.marked.has(e.key));
     return arr;
   }
@@ -698,7 +788,8 @@
     if (e._hay !== undefined) return e._hay;
     const parts = [e.key, e.kind, e.cat, e.failed ? 'failed error 出错 失败' : ''];
     if (e.user) parts.push(e.user.text || '');
-    if (e.step) parts.push(e.step.text || '');
+    if (e.kind === 'internal') parts.push('内部 internal 后台任务 上下文摘要', e.step && e.step.text ? String(e.step.text).slice(0, 4000) : '');
+    else if (e.step) parts.push(e.step.text || '');
     if (e.tool) parts.push(e.tool.name || '', e.tool.argsText || '', e.tool.resultText || '');
     e._hay = parts.join('\n').toLowerCase();
     return e._hay;
@@ -982,6 +1073,7 @@
       '<span class="pill p-think">' + t('tagThinking') + ' ' + (c.thinking || 0) + '</span>',
       '<span class="pill p-cmd">' + t('tagCommand') + ' ' + (c.tools || 0) + '</span>',
       '<span class="pill p-reply">' + t('tagReply') + ' ' + (c.replies || 0) + '</span>',
+      c.internal ? '<span class="pill p-internal">' + t('tagInternal') + ' ' + c.internal + '</span>' : '',
     ].join('');
     return (
       '<article class="s-card" data-id="' + esc(s.id) + '" tabindex="0">' +
@@ -1247,7 +1339,7 @@
     const c = s.counts;
     const desc = t('heroDesc', {
       turns: c.turns,
-      steps: c.steps,
+      steps: (c.steps || 0) + (c.users || 0),
       thinking: c.thinking,
       dialog: (c.users || 0) + (c.replies || 0),
       cmd: countCmd(),
@@ -1255,6 +1347,7 @@
       tool: countTool(),
       media: countMedia(),
       collab: countCollab(),
+      internal: c.internal ? t('heroInternalFragment', { n: c.internal }) : '',
       model: s.model || '—',
       start: fmtTime(s.startedAt),
       end: fmtTime(s.endedAt),
@@ -1286,7 +1379,7 @@
 
   let _catCache = null;
   function modelCounts() {
-    if (!state.model) return { all: 0, dialog: 0, thinking: 0, command: 0, file: 0, tool: 0, collab: 0, media: 0, failed: 0 };
+    if (!state.model) return { all: 0, dialog: 0, thinking: 0, command: 0, file: 0, tool: 0, collab: 0, media: 0, internal: 0, failed: 0 };
     return (_catCache && _catCache.entries === state.model.entries.length) ? _catCache.c : (_catCache = { entries: state.model.entries.length, c: countsOf(state.model.entries) }).c;
   }
   const countCmd = () => modelCounts().command;
@@ -1307,18 +1400,31 @@
   function railHtml() {
     const m = state.model;
     const allActive = state.viewMode === 'list' && state.scope === 'all';
+    const totalInternal = m.entries.filter((e) => e.kind === 'internal').length;
     let html = '<aside class="rail"><div class="rail-h">' + t('railTitle') + '</div>';
+    html += '<div class="rail-sum">' + esc(totalInternal ? t('railSummary', { turns: m.groups.length, internal: totalInternal }) : t('railSummaryNoInternal', { turns: m.groups.length })) + '</div>';
     html +=
       '<button class="rail-item' + (allActive ? ' active' : '') + '" data-rail="all">' +
       '<span class="rail-badge all">' + t('railAllBadge') + '</span>' +
       '<span class="rail-name">' + t('allRecords') + '</span><i>' + m.entries.length + '</i></button>';
     for (const g of m.groups) {
-      const active = state.viewMode === 'list' && state.scope === g.index;
+      const active = state.viewMode === 'list' && state.scope === g.index && state.phaseScope == null;
       const q = g.turn.user ? oneL(g.turn.user.text || '', 9) : '';
       html +=
         '<button class="rail-item' + (active ? ' active' : '') + '" data-rail="' + g.index + '">' +
         '<span class="rail-badge">' + g.letter + '</span>' +
         '<span class="rail-name">' + t('turnN', { n: g.index }) + (q ? ' · ' + esc(q) : '') + '</span><i>' + g.entries.length + '</i></button>';
+      // 该轮下由 Agent 内部事件触发的循环：缩进挂在所属轮次下面，不算新的一轮
+      for (const ph of g.phases) {
+        if (ph.index <= 0 || !ph.entries.length) continue;
+        const subActive = state.viewMode === 'list' && state.scope === g.index && state.phaseScope === ph.index;
+        const lab = ph.internal ? internalRailLabel(ph.internal) : t('internalPhase', { n: ph.index });
+        html +=
+          '<button class="rail-item rail-sub' + (subActive ? ' active' : '') + '" data-rail="' + g.index + '" data-rail-phase="' + ph.index + '" title="' + esc(lab) + '">' +
+          '<span class="rail-sub-ico">↳</span>' +
+          '<span class="rail-sub-badge">' + esc(t('internalSubBadge', { n: ph.index })) + '</span>' +
+          '<span class="rail-name">' + esc(oneL(lab, 13)) + '</span><i>' + ph.entries.length + '</i></button>';
+      }
     }
     html += '<div class="rail-sep"></div>';
     html +=
@@ -1330,10 +1436,10 @@
   }
 
   function chipsHtmlInner(v) {
-    const cats = ['all', 'dialog', 'thinking', 'command', 'file', 'tool', 'collab', 'media', 'failed'];
+    const cats = ['all', 'dialog', 'thinking', 'command', 'file', 'tool', 'collab', 'internal', 'media', 'failed'];
     let html = '<div class="chips">';
     for (const c of cats) {
-      if ((c === 'failed' || c === 'collab') && v.counts[c] === 0) continue;
+      if ((c === 'failed' || c === 'collab' || c === 'internal') && v.counts[c] === 0) continue;
       const label = t('cat' + cap(c));
       html += '<button class="chip' + (state.cat === c ? ' active' : '') + '" data-cat="' + c + '">' + label + ' <b>' + v.counts[c] + '</b></button>';
     }
@@ -1375,7 +1481,8 @@
       '<div class="group-head">' +
       '<span class="gh-letter">' + g.letter + '</span>' +
       '<h2 class="gh-title">' + t('turnN', { n: g.index }) + '</h2>' +
-      '<span class="gh-range">' + fmtTime(startAt) + ' – ' + fmtTime(endAt) + ' · ' + listCount + ' / ' + tot + ' ' + t('unitEntries') + '</span>' +
+      '<span class="gh-range">' + fmtTime(startAt) + ' – ' + fmtTime(endAt) + ' · ' + listCount + ' / ' + tot + ' ' + t('unitEntries') +
+        (g.internalCount ? ' · ' + esc(t('internalCount', { n: g.internalCount })) : '') + '</span>' +
       '</div>' +
       '<p class="group-desc">' + esc(desc) + '</p>'
     );
@@ -1396,13 +1503,49 @@
     for (const g of state.model.groups) {
       const ge = byGroup.get(g.index);
       if (!ge || !ge.length) continue;
-      html += '<section class="group" data-group="' + g.index + '">' + groupHeadHtml(g, ge.length) + '<div class="entries">';
-      for (const e of ge) {
-        if (rendered >= state.limit) break;
-        html += entryHtml(e);
-        rendered++;
+      html += '<section class="group" data-group="' + g.index + '">' + groupHeadHtml(g, ge.length);
+      let mainBuf = [];
+      const flushMain = () => {
+        if (!mainBuf.length) return;
+        html += '<div class="entries">' + mainBuf.join('') + '</div>';
+        mainBuf = [];
+      };
+      for (const ph of g.phases) {
+        const pe = ge.filter((e) => e.phaseIndex === ph.index);
+        if (!pe.length) continue;
+        if (ph.index === 0) {
+          for (const e of pe) {
+            if (rendered >= state.limit) break;
+            mainBuf.push(entryHtml(e));
+            rendered++;
+          }
+          flushMain();
+          if (rendered >= state.limit) break;
+        } else {
+          flushMain();
+          if (rendered >= state.limit) break;
+          const info = ph.internal ? internalInfo(ph.internal) : null;
+          const phTitle = info ? info.label + (info.status ? ' · ' + info.status : '') : t('internalPhase', { n: ph.index });
+          const lastE = pe[pe.length - 1];
+          const endAt = lastE.at + (lastE.durationMs || 0);
+          const inner = [];
+          for (const e of pe) {
+            if (rendered >= state.limit) break;
+            inner.push(entryHtml(e));
+            rendered++;
+          }
+          html +=
+            '<div class="subphase" data-phase="' + ph.index + '">' +
+            '<div class="subphase-head"><span class="sp-branch">↳</span>' +
+            '<span class="sp-badge">' + esc(t('internalSubBadge', { n: ph.index })) + '</span>' +
+            '<span class="sp-title">' + esc(phTitle) + '</span>' +
+            '<span class="sp-meta">' + fmtTime(pe[0].at) + ' – ' + fmtTime(endAt) + ' · ' + pe.length + ' ' + t('unitEntries') + '</span></div>' +
+            '<div class="entries">' + inner.join('') + '</div></div>';
+          if (rendered >= state.limit) break;
+        }
       }
-      html += '</div></section>';
+      flushMain();
+      html += '</section>';
       if (rendered >= state.limit) break;
     }
     const remaining = list.length - rendered;
@@ -1418,7 +1561,7 @@
   }
   function tagLabelOf(e) {
     if (e.kind === 'media') return t(e.video ? 'tagVideo' : 'tagImage');
-    const map = { user: 'tagUser', reply: 'tagReply', thinking: 'tagThinking', command: 'tagCommand', file: 'tagFile', tool: 'tagTool', collab: 'tagCollab', note: 'tagNote' };
+    const map = { user: 'tagUser', reply: 'tagReply', thinking: 'tagThinking', command: 'tagCommand', file: 'tagFile', tool: 'tagTool', collab: 'tagCollab', note: 'tagNote', internal: 'tagInternal' };
     return t(map[e.kind] || 'tagTool');
   }
 
@@ -1485,6 +1628,25 @@
         );
         parts.push('<pre class="inj-pre" data-inj="' + e.key + '" hidden>' + esc(e.user.injected) + ' …</pre>');
       }
+    } else if (e.kind === 'internal') {
+      const info = internalInfo(e);
+      let txt = info.text || '';
+      let clipped = false;
+      if (info.kind === 'summary' && txt.length > 4000) {
+        txt = txt.slice(0, 4000);
+        clipped = true;
+      }
+      parts.push(
+        '<div class="internal-box">' +
+        '<div class="internal-head"><span class="internal-badge">' + esc(t('tagInternal')) + '</span>' +
+        '<span class="internal-title">' + esc(info.label) + '</span>' +
+        (info.status ? '<span class="internal-status' + (/失败|Failed/i.test(info.status) ? ' fail' : '') + '">' + esc(info.status) + '</span>' : '') +
+        '<span class="internal-chars">' + fmtNum(info.text.length) + ' ' + t('unitChars') + '</span></div>' +
+        (info.kind === 'summary' ? '<p class="internal-desc">' + esc(info.summary) + '</p>' : '') +
+        '<div class="md body-text internal-text">' + mdLite(txt) + '</div>' +
+        (clipped ? '<p class="internal-note">' + esc(t('internalPreviewNote')) + '</p>' : '') +
+        '</div>'
+      );
     } else if (e.kind === 'thinking') {
       parts.push(renderTrBlock(e));
     } else if (e.kind === 'reply' || e.kind === 'note') {
@@ -1566,6 +1728,7 @@
       [t('statFiles'), c.file],
       [t('statTools'), c.tool],
       [t('statCollab'), c.collab],
+      ...(c.internal ? [[t('statInternal'), c.internal]] : []),
       [t('statMedia'), c.media],
       [t('statFailed'), c.failed],
       [t('statTurns'), c.turns != null ? s.counts.turns : m.groups.length],
@@ -1596,7 +1759,7 @@
 
     // 类型分布
     const totalChars = m.entries.reduce((a, e) => a + (e.step && e.step.chars ? e.step.chars : 0) + (e.tool ? (e.tool.argsChars || 0) + (e.tool.resultChars || 0) : 0), 0);
-    const rowsByKind = ['user', 'reply', 'thinking', 'command', 'file', 'tool', 'collab', 'media', 'note']
+    const rowsByKind = ['user', 'reply', 'thinking', 'command', 'file', 'tool', 'collab', 'internal', 'media', 'note']
       .map((kind) => {
         const es = m.entries.filter((e) => e.kind === kind);
         const chars = es.reduce((a, e) => a + (e.step && e.step.chars ? e.step.chars : 0) + (e.tool ? (e.tool.argsChars || 0) + (e.tool.resultChars || 0) : 0), 0);
@@ -1776,6 +1939,7 @@
     if (!e) return;
     state.viewMode = 'list';
     state.scope = 'all';
+    state.phaseScope = null;
     state.cat = 'all';
     state.q = '';
     state.hideMarked = false;
@@ -1851,6 +2015,7 @@
       for (const e of g.entries) {
         if (e.kind === 'user') out.push('**' + t('tagUser') + '** ' + e.key + '：' + e.user.text, '');
         else if (e.kind === 'thinking') out.push('- ' + e.key + ' ' + t('tagThinking') + '：' + oneL(e.step.text, 800));
+        else if (e.kind === 'internal') { const info = internalInfo(e); out.push('', '> ' + e.key + ' [' + t('tagInternal') + '] ' + info.label + (info.status ? ' · ' + info.status : ''), '', info.text, ''); }
         else if (e.kind === 'reply') out.push('', '**' + t('tagReply') + '** ' + e.key + '：', '', e.step.text, '');
         else if (e.kind === 'tool' || e.kind === 'file' || e.kind === 'command' || e.kind === 'media') {
           out.push('- ' + e.key + ' ' + tagLabelOf(e) + ' `' + e.tool.name + '` ' + (e.failed ? '✗' : '✓') + ' ' + fmtDur(e.durationMs) + '：`' + oneL(String(e.tool.argsText || '').replace(/\s+/g, ' '), 160) + '`');
@@ -1895,7 +2060,7 @@
           '<section><h4>怎么读</h4><ul>' +
           '<li><b>点任意一行</b>展开 / 收起原文；同一行的箭头同效。</li>' +
           '<li><b>点行首的眼睛</b>标记该条；打开顶栏「隐藏已标记」后，被标记的条目不显示（分享前藏敏感内容用）。</li>' +
-          '<li><b>左侧「记录目录」</b>切换分组（每轮一组）、「技术对照」（工具次数 / 耗时）或「文件与校验值」。</li>' +
+          '<li><b>左侧「记录目录」</b>按你的真实提问分轮；Agent 内部触发的后台任务通知 / 上下文摘要会缩进挂在所属轮次下面（如「内部 1 · 后台任务通知」），不算新的一轮，点它可以单独查看这一段。「技术对照」（工具次数 / 耗时）与「文件与校验值」也在下面。</li>' +
           '<li><b>搜索框</b>过滤对话、命令、输出；分类小标签可按 对话 / 思考 / 命令 / 文件 / 工具 / 图片 / 出错 过滤。</li>' +
           '<li><b>右上缩略图</b>点开是大图预览：滚轮缩放、拖拽、保存 PNG；记录里的图片也支持同样预览。</li>' +
           '<li>顶栏 <b>A− / A+</b> 可整体放大或缩小文字；<b>说明语言</b>切换中文 / English（只影响界面说明）。展开英文的思考 / 回复 / 输出后，点正文上方的 <b>EN / 中文</b>（旁边写着「思考过程 · 译文」「执行输出 · 译文」）就只翻译这一条，随时点 EN 切回原文。</li>' +
@@ -1909,7 +2074,7 @@
         '<section><h4>How to read</h4><ul>' +
         '<li><b>Click any row</b> to expand / collapse the original text.</li>' +
         '<li><b>Click the eye</b> to flag an entry; with “Hide flagged” on, flagged entries are hidden (handy before sharing).</li>' +
-        '<li><b>Left rail</b> switches groups (one per turn), the technical view, or files & checksums.</li>' +
+        '<li><b>Left rail</b> lists your real prompts as turns. Internal loop events (background-task notices, context summaries) are nested under the turn they belong to — labelled “Internal 1 · …” — and are not counted as new turns; click one to view just that phase. The technical view and files live below.</li>' +
         '<li><b>Search</b> filters dialogue, commands and output; chips filter by type.</li>' +
         '<li><b>The thumbnail</b> opens a zoomable preview (wheel, drag, save PNG); images in the record preview the same way.</li>' +
         '<li><b>A− / A+</b> scale the whole page; <b>UI language</b> switches Chinese / English for interface text only. For Chinese thinking / replies / output, expand an entry and click the <b>中文 / EN</b> toggle (labelled “Thinking · Translation”, “Output · Translation”) — it translates just that entry, and one click switches back to the original.</li>' +
@@ -2098,6 +2263,7 @@
     state.thumbUrl = overviewDataUrl(tr, 1.25);
     state.viewMode = 'list';
     state.scope = 'all';
+    state.phaseScope = null;
     state.cat = 'all';
     state.q = '';
     state.hideMarked = false;
@@ -2255,6 +2421,7 @@
         const v = rail.dataset.rail;
         state.viewMode = 'list';
         state.scope = v === 'all' ? 'all' : Number(v);
+        state.phaseScope = v !== 'all' && rail.dataset.railPhase != null ? Number(rail.dataset.railPhase) : null;
         state.limit = 400;
         renderRecord();
         window.scrollTo({ top: 0 });
@@ -2352,6 +2519,7 @@
       } else if (el.id === 'scope-select') {
         const v = el.value;
         state.scope = v === 'all' ? 'all' : Number(v);
+        state.phaseScope = null;
         state.limit = 400;
         state.viewMode = 'list';
         renderRecord();

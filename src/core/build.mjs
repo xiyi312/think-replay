@@ -11,8 +11,9 @@ export const MAX_PLAY_DUR = 12000;
 
 /**
  * 统一事件（RawEvent）—— adapter 需要产出的唯一契约：
- *   { at: number, kind: 'user'|'thinking'|'assistant_text'|'tool_call'|'tool_result'|'note',
+ *   { at: number, kind: 'user'|'internal'|'thinking'|'assistant_text'|'tool_call'|'tool_result'|'note',
  *     text?: string,
+ *     subtype?: 'task'|'summary'|'other',   // 仅 internal：Agent 内部事件（后台任务通知 / 上下文摘要…）
  *     tool?: { callId?: string, name?: string, args?: any, result?: string, status?: string, ok?: boolean } }
  */
 
@@ -36,12 +37,13 @@ function normalizeArgs(raw) {
 }
 
 function countSteps(steps) {
-  const c = { steps: steps.length, thinking: 0, tools: 0, replies: 0, notes: 0, chars: 0 };
+  const c = { steps: steps.length, thinking: 0, tools: 0, replies: 0, notes: 0, internal: 0, chars: 0 };
   for (const s of steps) {
     if (s.kind === 'thinking') c.thinking++;
     else if (s.kind === 'tool') c.tools++;
     else if (s.kind === 'reply') c.replies++;
     else if (s.kind === 'note') c.notes++;
+    else if (s.kind === 'internal') c.internal++;
     c.chars += s.chars || 0;
     if (s.tool) c.chars += (s.tool.argsChars || 0) + (s.tool.resultChars || 0);
   }
@@ -103,6 +105,7 @@ export function buildTrace({ session = {}, events = [], source } = {}) {
       dur: 0,
       text: fields.text || '',
       chars: fields.chars || 0,
+      internalKind: fields.internalKind || '',
       tool: fields.tool || null,
       // 回放轴长度：tool 结果配对后再重算，其余用真实耗时
       _paired: false,
@@ -140,6 +143,13 @@ export function buildTrace({ session = {}, events = [], source } = {}) {
           steps: [],
         };
         turns.push(cur);
+        break;
+      }
+      case 'internal': {
+        // Agent 内部循环 / 注入（后台任务通知、上下文摘要等）：不开启新的用户轮次，归入当前轮
+        const text = String(ev.text || '').trim();
+        if (!text) break;
+        pushStep({ kind: 'internal', at, text, chars: text.length, internalKind: String(ev.subtype || ev.internalKind || 'other') });
         break;
       }
       case 'thinking': {
@@ -277,6 +287,7 @@ export function buildTrace({ session = {}, events = [], source } = {}) {
     dur: s.dur,
     ms: s.durationMs,
     kind: s.kind,
+    internalKind: s.internalKind || undefined,
     chars: s.chars,
     tool: s.tool ? s.tool.name : null,
     ok: s.tool ? s.tool.ok : null,

@@ -33,11 +33,12 @@ export default {
 
 ## 事件契约（RawEvent）
 
-adapter 唯一需要理解的模型，只有 6 种事件：
+adapter 唯一需要理解的模型，只有 7 种事件：
 
 | kind | 形状 | 说明 |
 | --- | --- | --- |
-| `user` | `{ at, text }` | 一条用户消息。`text` 原样给，core 会自己拆 `<user_query>` / 折叠 `system-reminder` |
+| `user` | `{ at, text }` | 一条**真实用户**消息（会开新的一轮）。`text` 原样给，core 会自己拆 `<user_query>` / 折叠 `system-reminder` |
+| `internal` | `{ at, subtype, text }` | Agent 内部循环 / 注入（如后台任务完成通知、上下文压缩摘要）。**不会开新轮**，归入当前轮并渲染成缩进子阶段；`subtype` 可为 `'task'` / `'summary'` / `'other'` |
 | `thinking` | `{ at, text }` | 模型的推理 / 思考正文 |
 | `assistant_text` | `{ at, text }` | 给用户看的回复正文 |
 | `tool_call` | `{ at, tool: { callId, name, args } }` | `args` 可以是对象，也可以是 JSON 字符串（解析失败会原样保留在 `argsText`） |
@@ -51,8 +52,9 @@ adapter 唯一需要理解的模型，只有 6 种事件：
 - `tool_result` 找不到对应调用时会在 core 里独立成一步（不会丢信息）
 - 没有返回的 `tool_call` 状态保持 `running`
 - 文本**原样**输出，不要在 adapter 里截断——前端会按滑块裁剪显示，详情视图需要全文
+- 平台若把「内部通知」也记在 `role=user` 里（WorkBuddy 的 `<task-notification>` / `<cb_summary>`），adapter 要把它识成 `internal` 而不是 `user`，否则会被误算成用户轮次（WorkBuddy 适配器里的 `internalKindOfUserText()` 就是做这件事）
 
-core 自动完成：按 `at` 稳定排序 → 遇 `user` 开新轮 → 按 `callId` 合并工具调用与结果 →
+core 自动完成：按 `at` 稳定排序 → 遇 `user` 开新轮（`internal` 留在当前轮）→ 按 `callId` 合并工具调用与结果 →
 计算每步真实耗时与回放轴（每步压到 `0.15s–12s`）→ 轮次 / 会话统计。
 
 ## 落地 4 步
@@ -114,7 +116,7 @@ export default {
       try { rec = JSON.parse(line); } catch { continue; }   // 半截行直接跳过
       const at = Number(rec.ts || rec.timestamp) || 0;
 
-      // ↓↓↓ 全部的「平台差异」就在这几行：按你的 Agent 的记录格式翻译成 6 种事件
+      // ↓↓↓ 全部的「平台差异」就在这几行：按你的 Agent 的记录格式翻译成 7 种事件
       if (rec.type === 'prompt') events.push({ at, kind: 'user', text: rec.text });
       else if (rec.type === 'thought') events.push({ at, kind: 'thinking', text: rec.text });
       else if (rec.type === 'tool_start') events.push({ at, kind: 'tool_call', tool: { callId: rec.id, name: rec.tool, args: rec.input } });

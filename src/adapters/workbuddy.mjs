@@ -68,6 +68,24 @@ function modelOf(d) {
  * 用同一套解析逻辑创建适配器实例。
  * @param {{ id: string, name: string, envVar: string, defaultRoot: string }} opts
  */
+/**
+ * 判断一条 user 角色消息是不是 Agent 内部注入（不是用户真正发的提问）：
+ *   - <task-notification>  后台任务完成/失败通知（会触发 Agent 自动续跑）
+ *   - <cb_summary>         上下文压缩后的摘要（续接前文）
+ * 返回 'task' | 'summary' | ''（空串 = 真正的用户消息）。
+ */
+export function internalKindOfUserText(raw) {
+  let t = String(raw || '');
+  let prev;
+  do {
+    prev = t;
+    t = t.replace(/^\s*<system-reminder\b[^>]*>[\s\S]*?<\/system-reminder>\s*/i, '');
+  } while (t !== prev && t);
+  const m = /^<(task-notification|cb_summary)\b/i.exec(t.trim());
+  if (!m) return '';
+  return m[1].toLowerCase() === 'task-notification' ? 'task' : 'summary';
+}
+
 export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
   const metaCache = new Map(); // file -> { key, meta }
 
@@ -90,6 +108,7 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
     let thinking = 0;
     let tools = 0;
     let replies = 0;
+    let internal = 0;
     let firstQuery = '';
 
     let lines;
@@ -127,8 +146,13 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
           break;
         case 'message':
           if (d.role === 'user') {
-            turns++;
-            if (!firstQuery) firstQuery = splitUserText(userText(d)).query;
+            const raw = userText(d);
+            if (internalKindOfUserText(raw)) {
+              internal++;
+            } else {
+              turns++;
+              if (!firstQuery) firstQuery = splitUserText(raw).query;
+            }
           } else if (d.role === 'assistant') {
             replies++;
           }
@@ -150,7 +174,8 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
       updatedAt: endedAt || Number(stat.mtimeMs) || 0,
       counts: {
         turns,
-        steps: thinking + tools + replies,
+        internal,
+        steps: thinking + tools + replies + internal,
         thinking,
         tools,
         replies,
@@ -229,7 +254,10 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
         case 'message':
           if (d.role === 'user') {
             const t = userText(d);
-            if (t.trim()) events.push({ at, kind: 'user', text: t });
+            if (!t.trim()) break;
+            const ik = internalKindOfUserText(t);
+            if (ik) events.push({ at, kind: 'internal', subtype: ik, text: t });
+            else events.push({ at, kind: 'user', text: t });
           } else if (d.role === 'assistant') {
             const t = assistantText(d);
             if (t.trim()) events.push({ at, kind: 'assistant_text', text: t });
