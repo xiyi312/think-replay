@@ -46,6 +46,18 @@
       scopeGroup: '仅第 {n} 轮',
       exportJson: '导出 JSON',
       exportJsonTitle: '导出 JSON：给程序或排查问题用的完整结构化数据',
+      moreActions: '更多',
+      exportMdBtn: '导出 Markdown',
+      preTrShort: '预翻译',
+      dgExpandBtn: '展开摘要',
+      dgCollapseBtn: '收起摘要',
+      dgJumpLastShort: '最后答复',
+      dgBarMetaShort: '{turns} 轮 · 改 {files} 文件 · 未解决 {err}',
+      dgBarOk: '顺利完成',
+      dgBarOkRec: '完成（中途 {n} 次报错已跑通）',
+      dgBarWarn: '有 {n} 处报错未跑通，需留意',
+      dgBarRunning: 'AI 正在处理中',
+      dgBarNoReply: '尚无最终答复',
       exportHtml: '导出网页',
       exportHtmlTitle: '导出单个 HTML 文件：发给同事，对方双击就能看（不含图片，离线可看）',
       rawFile: '原始文件包',
@@ -322,6 +334,18 @@
       scopeGroup: 'Turn {n} only',
       exportJson: 'Export JSON',
       exportJsonTitle: 'Export JSON: full structured data for scripts or debugging',
+      moreActions: 'More',
+      exportMdBtn: 'Export Markdown',
+      preTrShort: 'Pre-translate',
+      dgExpandBtn: 'Expand summary',
+      dgCollapseBtn: 'Collapse summary',
+      dgJumpLastShort: 'Final reply',
+      dgBarMetaShort: '{turns} turns · {files} files · {err} open',
+      dgBarOk: 'Completed smoothly',
+      dgBarOkRec: 'Done ({n} mid-run errors recovered)',
+      dgBarWarn: '{n} unresolved error(s) to check',
+      dgBarRunning: 'AI is still working',
+      dgBarNoReply: 'No final reply yet',
       exportHtml: 'Share page',
       exportHtmlTitle: 'Export one HTML file: send it to a colleague and they can open it offline (images not embedded)',
       rawFile: 'Raw bundle',
@@ -695,6 +719,7 @@
     fontScale: 100,
     trOn: new Set(), // 正在显示译文的条目 key（逐条切换，默认关）
     preTrEnabled: true,
+    digestOpen: true,
     trCache: new Map(), // `${to}::${text}` -> { status, text, provider, error, same }
     thumbUrl: '',
     live: false,
@@ -1440,13 +1465,21 @@
   // ============================================================
   //  首页
   // ============================================================
+  function fontGroupHtml() {
+    return (
+      '<span class="font-group">' +
+      '<button class="tb-iconbtn" id="btn-font-down" title="' + esc(t('fontDown')) + '">A−</button>' +
+      '<button class="tb-iconbtn" id="btn-font-up" title="' + esc(t('fontUp')) + '">A+</button>' +
+      '</span>'
+    );
+  }
+
   function topbarHtml(mode) {
     const langBtns =
       '<button class="lang-btn' + (state.lang === 'en' ? ' active' : '') + '" data-lang="en">EN</button>' +
       '<button class="lang-btn' + (state.lang === 'zh' ? ' active' : '') + '" data-lang="zh">中文</button>';
     let right = '';
     if (mode === 'record') {
-      const s = state.trace ? state.trace.session : null;
       const groups = state.model ? state.model.groups : [];
       right +=
         '<label class="switch" title="' + esc(t('hideMarked')) + '">' +
@@ -1462,14 +1495,19 @@
           .join('') +
         '</select></span>' +
         (OFFLINE ? '' : '<button class="btn primary" id="btn-export-html" title="' + esc(t('exportHtmlTitle')) + '">' + SVG.dl + t('exportHtml') + '</button>') +
-        '<button class="btn" id="btn-export-json" title="' + esc(t('exportJsonTitle')) + '">' + SVG.dl + t('exportJson') + '</button>' +
-        (OFFLINE ? '' : '<button class="btn" id="btn-raw" title="' + esc(t('rawFileTitle')) + '">' + SVG.dl + t('rawFile') + '</button>');
+        '<div class="more-wrap">' +
+        '<button class="btn more-btn" id="btn-more-menu" aria-expanded="false" aria-haspopup="true">' + esc(t('moreActions')) + ' <span class="more-caret">▾</span></button>' +
+        '<div class="more-pop" id="more-pop" hidden>' +
+        '<button class="menu-item" id="btn-export-json" title="' + esc(t('exportJsonTitle')) + '">' + SVG.dl + esc(t('exportJson')) + '</button>' +
+        (OFFLINE ? '' : '<button class="menu-item" id="btn-raw" title="' + esc(t('rawFileTitle')) + '">' + SVG.dl + esc(t('rawFile')) + '</button>') +
+        '<button class="menu-item" id="btn-export-md-menu">' + SVG.dl + esc(t('exportMdBtn')) + '</button>' +
+        '<div class="menu-sep"></div>' +
+        '<button class="menu-item" id="btn-help-record">' + esc(t('help')) + '</button>' +
+        '</div></div>';
     } else {
       right += '<button class="btn ghost" id="btn-help">' + t('help') + '</button>';
     }
-    right +=
-      '<button class="tb-iconbtn" id="btn-font-down" title="' + esc(t('fontDown')) + '">A−</button>' +
-      '<button class="tb-iconbtn" id="btn-font-up" title="' + esc(t('fontUp')) + '">A+</button>';
+    right += fontGroupHtml();
 
     return (
       '<header class="topbar"><div class="tb-inner">' +
@@ -1484,7 +1522,7 @@
       (mode === 'record' && !OFFLINE
         ? '<span class="tb-divider"></span><label class="switch pre-tr-switch" title="' + esc(t('preTrTitle')) + '">' +
           '<input type="checkbox" id="chk-pre-tr"' + (state.preTrEnabled ? ' checked' : '') + '><i class="sw-track"></i>' +
-          '<span class="sw-text">' + esc(t('preTrLabel')) + '</span></label><span class="pre-tr-status" id="pre-tr-status"></span>'
+          '<span class="sw-text">' + esc(t('preTrShort')) + '</span></label><span class="pre-tr-status" id="pre-tr-status"></span>'
         : '') +
       '</div>' +
       '<div class="tb-right">' +
@@ -2217,9 +2255,51 @@
     );
   }
 
+  function defaultDigestOpen() {
+    return loadPref('digestEverShown', '0') !== '1';
+  }
+
   function digestHtml() {
+    const slotHtml = state.digestOpen ? digestExpandedHtml() : digestBarHtml();
+    return '<div id="digest-slot">' + slotHtml + '</div>';
+  }
+
+  function renderDigestSlot() {
+    const slot = document.getElementById('digest-slot');
+    if (!slot) return;
+    const y = window.scrollY;
+    slot.innerHTML = state.digestOpen ? digestExpandedHtml() : digestBarHtml();
+    window.scrollTo(0, y);
+  }
+
+  function scrollToMainList() {
+    const mainEl = document.getElementById('main');
+    if (!mainEl) return;
+    const tb = document.querySelector('.topbar');
+    const tbH = tb ? tb.getBoundingClientRect().height : 56;
+    const y = window.scrollY + mainEl.getBoundingClientRect().top - tbH - 10;
+    window.scrollTo(0, Math.max(0, Math.round(y)));
+  }
+
+  function closeMoreMenu() {
+    const pop = document.getElementById('more-pop');
+    const btn = document.getElementById('btn-more-menu');
+    if (pop && !pop.hidden) pop.hidden = true;
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleMoreMenu() {
+    const pop = document.getElementById('more-pop');
+    const btn = document.getElementById('btn-more-menu');
+    if (!pop) return;
+    pop.hidden = !pop.hidden;
+    if (btn) btn.setAttribute('aria-expanded', String(!pop.hidden));
+  }
+
+  function digestExpandedHtml() {
     const d = state.model && state.model.digest;
     if (!d) return '';
+    if (loadPref('digestEverShown', '0') !== '1') savePref('digestEverShown', '1');
     const running = !OFFLINE && d.endedAt && Date.now() - d.endedAt < 90000;
     const errN = d.failures.length;
     const stuckN = d.stuckFailures ? d.stuckFailures.length : errN;
@@ -2278,7 +2358,7 @@
     const keyLabel = state.keyOnly ? t('dgKeyOn') : t('dgKeyBtn', { n: d.keyKeys.size });
     return (
       '<section class="digest" id="digest" aria-label="' + esc(t('dgKicker')) + '">' +
-      '<div class="dg-head"><span class="dg-kicker">' + esc(t('dgKicker')) + '</span><h2 class="dg-title">' + esc(t('dgTitle')) + '</h2></div>' +
+      '<div class="dg-head"><span class="dg-kicker">' + esc(t('dgKicker')) + '</span><h2 class="dg-title">' + esc(t('dgTitle')) + '</h2><button class="dg-collapse-btn" id="btn-digest-collapse">' + esc(t('dgCollapseBtn')) + ' ▴</button></div>' +
       '<div class="dg-outcome ' + level + '"><span class="dg-dot"></span><span>' + esc(outcome) + '</span></div>' +
       '<div class="dg-meta">' + esc(meta) + '</div>' +
       facts +
@@ -2294,6 +2374,33 @@
       (OFFLINE ? '' : '<span class="dg-export-sub">' + esc(t('dgExportSub')) + '</span>') +
       '</div>' +
       '</section>'
+    );
+  }
+
+  function digestBarHtml() {
+    const d = state.model && state.model.digest;
+    if (!d) return '';
+    const running = !OFFLINE && d.endedAt && Date.now() - d.endedAt < 90000;
+    const stuckN = d.stuckFailures ? d.stuckFailures.length : d.failures.length;
+    const recN = d.failures.length - stuckN;
+    const level = running ? 'running' : !d.lastReply ? 'noreply' : stuckN > 0 ? 'warn' : 'ok';
+    const text = running ? t('dgBarRunning') :
+      !d.lastReply ? t('dgBarNoReply') :
+      stuckN > 0 ? t('dgBarWarn', { n: stuckN }) :
+      recN > 0 ? t('dgBarOkRec', { n: recN }) : t('dgBarOk');
+    const meta = t('dgBarMetaShort', { turns: d.turns, files: d.files.length, err: stuckN });
+    const lastJump = d.lastReply
+      ? '<button class="mini-link" data-jump="' + esc(d.lastReply.key) + '">' + esc(t('dgJumpLastShort')) + ' →</button>'
+      : '';
+    return (
+      '<div class="dg-bar ' + level + '" id="digest-bar">' +
+      '<span class="dg-dot"></span>' +
+      '<span class="dg-bar-outcome">' + esc(text) + '</span>' +
+      '<span class="dg-bar-meta">' + esc(meta) + '</span>' +
+      '<span class="dg-bar-spacer"></span>' +
+      lastJump +
+      '<button class="dg-bar-btn" id="btn-digest-expand">' + esc(t('dgExpandBtn')) + ' ▾</button>' +
+      '</div>'
     );
   }
 
@@ -3507,6 +3614,7 @@
     state.marked = new Set();
     state.expanded = new Set();
     state.keyOnly = false;
+    state.digestOpen = defaultDigestOpen();
     state.trOn = new Set();
     state.trCache = new Map();
     state.limit = 400;
@@ -3556,7 +3664,7 @@
       const id = decodeURIComponent(idPart);
       if (state.view === 'record' && state.trace && state.trace.session.id === id && !OFFLINE) {
         if (anchor) focusEntry(anchor);
-        else window.scrollTo({ top: 0 });
+        else scrollToMainList();
         return;
       }
       openRecord(id, anchor);
@@ -3615,12 +3723,18 @@
       if (hit('#btn-font-up')) return bumpFont(15);
       if (hit('#btn-font-down')) return bumpFont(-15);
       if (hit('#btn-export-html') || hit('#btn-digest-html')) return exportHtml();
-      if (hit('#btn-export-json')) return exportJson();
-      if (hit('#btn-raw')) return rawDownload();
+      if (hit('#btn-export-json')) { closeMoreMenu(); return exportJson(); }
+      if (hit('#btn-raw')) { closeMoreMenu(); return rawDownload(); }
       if (hit('#btn-digest-copy')) return copyText(location.href, 'linkCopied');
       if (hit('#btn-digest-key') || hit('#btn-key-only')) return toggleKeyOnly();
       const dgCat = hit('[data-digest-cat]');
       if (dgCat) return showDigestCategory(dgCat.dataset.digestCat);
+      if (hit('#btn-more-menu')) { toggleMoreMenu(); return; }
+      if (hit('#btn-export-md-menu')) { closeMoreMenu(); return exportMd(); }
+      if (hit('#btn-help-record')) { closeMoreMenu(); return openInfo('help'); }
+      if (!hit('.more-wrap')) closeMoreMenu();
+      if (hit('#btn-digest-expand')) { state.digestOpen = true; renderDigestSlot(); return; }
+      if (hit('#btn-digest-collapse')) { state.digestOpen = false; renderDigestSlot(); return; }
       if (hit('#btn-help')) return openInfo('help');
       if (hit('#btn-source')) return openInfo('source');
 
@@ -3677,6 +3791,7 @@
         else if (a === 'go-tech') {
           state.viewMode = 'tech';
           renderRecord();
+          scrollToMainList();
         }
         return;
       }
@@ -3690,14 +3805,14 @@
         state.phaseScope = v !== 'all' && rail.dataset.railPhase != null ? Number(rail.dataset.railPhase) : null;
         state.limit = 400;
         renderRecord();
-        window.scrollTo({ top: 0 });
+        scrollToMainList();
         return;
       }
       const rv = hit('[data-view]');
       if (rv) {
         state.viewMode = rv.dataset.view;
         renderRecord();
-        window.scrollTo({ top: 0 });
+        scrollToMainList();
         return;
       }
 
@@ -3800,6 +3915,7 @@
         state.limit = 400;
         state.viewMode = 'list';
         renderRecord();
+        scrollToMainList();
       }
     });
 
@@ -3903,6 +4019,7 @@
     document.addEventListener('keydown', (ev) => {
       const dlg = document.getElementById('dlg');
       if (ev.key === 'Escape') {
+        closeMoreMenu();
         if (state.lb.open) {
           closeLightbox();
           ev.preventDefault();
