@@ -11,7 +11,7 @@ import { buildTrace } from '../core/build.mjs';
 import { renderOfflineHtml } from './export.mjs';
 import { redactTrace } from '../core/redact.mjs';
 import { getAdapter } from '../adapters/index.mjs';
-import { translateText, translatorInfo } from '../translate/translate.mjs';
+import { translateText, translateBatch, translatorInfo } from '../translate/translate.mjs';
 
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
 
@@ -419,6 +419,24 @@ export function createServer() {
     }
   }
 
+  async function handleTranslateBatch(req, res) {
+    try {
+      const body = await readJsonBody(req, 2 * 1024 * 1024);
+      const to = body && (body.to === 'en' || body.to === 'zh-CN') ? body.to : '';
+      if (!to || !Array.isArray(body.texts)) return sendJson(res, 400, { ok: false, error: 'bad_request' });
+      const r = await translateBatch({ texts: body.texts, to });
+      return sendJson(res, 200, { ok: true, to, results: r.results });
+    } catch (err) {
+      const status = (err && err.status) || 502;
+      return sendJson(res, status, {
+        ok: false,
+        error: 'translate_failed',
+        message: String((err && err.message) || err),
+        attempts: (err && err.attempts) || [],
+      });
+    }
+  }
+
   function handle(req, res) {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
     const pathname = url.pathname;
@@ -426,6 +444,13 @@ export function createServer() {
     if (pathname === '/api/import') {
       if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' });
       handleImport(req, res);
+      return;
+    }
+
+    if (pathname === '/api/translate/batch') {
+      // 批量按需翻译（后台预翻译合并请求用，缓存优先）
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' });
+      handleTranslateBatch(req, res);
       return;
     }
 

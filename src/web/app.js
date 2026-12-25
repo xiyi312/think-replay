@@ -19,6 +19,11 @@
       docTitleHome: '思考回放 · think-replay',
       docTitleRecord: '执行记录',
       lang: '说明语言',
+      preTrLabel: '后台预翻译',
+      preTrTitle: '后台自动预翻译「思考 / 回复 / 提问」的外文并永久存在本机：优先微软 Edge 免费通道，失败自动换 Google；多条合并批量请求。预翻译只悄悄填缓存、不会替换你正在看的原文，你点「中文」时秒切。开启期间这些文本会提前发给翻译源；关掉后只在手动点译文时才翻译。',
+      preTrReadyShort: '译文已就绪',
+      preTrProgressShort: '已备 {done}/{total}',
+      preTrDisabledToast: '翻译服务未开启，已停止后台预翻译',
       trKindThinking: '思考过程 · 译文',
       trKindReply: '回复 · 译文',
       trKindOutput: '执行输出 · 译文',
@@ -289,6 +294,11 @@
       docTitleHome: 'ThinkReplay · think-replay',
       docTitleRecord: 'Execution Record',
       lang: 'UI language',
+      preTrLabel: 'Pre-translate',
+      preTrTitle: 'Translate thinking, replies and prompts in the background into permanent local cache (Microsoft Edge first, Google fallback, batched). Pre-translated text is cached silently — your screen does not change until you click the translation button. Text is sent to the translator ahead of time while this is on.',
+      preTrReadyShort: 'Translations ready',
+      preTrProgressShort: '{done}/{total} ready',
+      preTrDisabledToast: 'Translator is disabled — background pre-translation stopped',
       trKindThinking: 'Thinking · Translation',
       trKindReply: 'Reply · Translation',
       trKindOutput: 'Output · Translation',
@@ -684,6 +694,7 @@
     limit: 400,
     fontScale: 100,
     trOn: new Set(), // 正在显示译文的条目 key（逐条切换，默认关）
+    preTrEnabled: true,
     trCache: new Map(), // `${to}::${text}` -> { status, text, provider, error, same }
     thumbUrl: '',
     live: false,
@@ -1441,7 +1452,7 @@
         '<label class="switch" title="' + esc(t('hideMarked')) + '">' +
         '<input type="checkbox" id="chk-hide-marked"' + (state.hideMarked ? ' checked' : '') + '>' +
         '<i class="sw-track"></i>' +
-        '<span class="sw-text">' + t('hideMarked') + ' <b>' + state.marked.size + '</b></span>' +
+        '<span class="sw-text" id="hide-marked-label">' + t('hideMarked') + ' <b>' + state.marked.size + '</b></span>' +
         '</label>' +
         '<span class="scope-box">' + SVG.tech +
         '<select id="scope-select" class="scope-select" title="' + esc(t('scope')) + '">' +
@@ -1470,6 +1481,11 @@
       '</button>' +
       '<span class="tb-divider"></span>' +
       '<div class="lang-switch"><span class="lang-label">' + t('lang') + '</span>' + langBtns + '</div>' +
+      (mode === 'record' && !OFFLINE
+        ? '<span class="tb-divider"></span><label class="switch pre-tr-switch" title="' + esc(t('preTrTitle')) + '">' +
+          '<input type="checkbox" id="chk-pre-tr"' + (state.preTrEnabled ? ' checked' : '') + '><i class="sw-track"></i>' +
+          '<span class="sw-text">' + esc(t('preTrLabel')) + '</span></label><span class="pre-tr-status" id="pre-tr-status"></span>'
+        : '') +
       '</div>' +
       '<div class="tb-right">' +
       right +
@@ -1860,57 +1876,200 @@
     }
   }
 
-  async function fetchServerTr(text, to) {
-    const r = await fetch('/api/translate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, to }),
-    });
-    const j = await r.json().catch(() => null);
-    if (!r.ok || !j || j.ok === false) {
-      const err = new Error((j && (j.message || j.error)) || 'HTTP ' + r.status);
-      err.attempts = (j && j.attempts) || [];
-      throw err;
+  let preTrTimer = null;
+  let preTrRunning = false;
+  let foregroundTrActive = 0;
+  let lastScrollPreTrTs = 0;
+
+  function trKeyForText(text, to) {
+    return to + '::' + text;
+  }
+
+  /** 统一批量执行（手动点与后台预翻译共用同一个缓存 Map，绝不重复发同一文本的请求） */
+  async function runTrJobs(jobs, isBackground) {
+    if (!jobs.length) return;
+    const to = jobs[0].to;
+    try {
+      const r = await fetch('/api/translate/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texts: jobs.map((j) => j.text), to }),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || j.ok === false) {
+        const msg = (j && (j.message || j.error)) || 'HTTP ' + r.status;
+        const attempts = (j && j.attempts) || [];
+        for (const job of jobs) {
+          job.item.status = 'error';
+          job.item.error = msg;
+          job.item.attempts = attempts;
+          job.item.note = '';
+        }
+        if (r.status === 503 && state.preTrEnabled) {
+          state.preTrEnabled = false;
+          savePref('preTr', '0');
+          toast(t('preTrDisabledToast'));
+        }
+      } else {
+        const results = j.results || [];
+        jobs.forEach((job, idx) => {
+          const res = results[idx];
+          if (res && !res.error && typeof res.text === 'string') {
+            job.item.status = 'done';
+            job.item.text = res.text;
+            job.item.provider = res.provider || '';
+            job.item.same = !!res.same;
+            job.item.error = '';
+            job.item.attempts = [];
+          } else {
+            job.item.status = 'error';
+            job.item.error = (res && res.error) || 'translate_failed';
+            job.item.attempts = (res && res.attempts) || [];
+          }
+          job.item.note = '';
+        });
+      }
+    } catch (err) {
+      for (const job of jobs) {
+        job.item.status = 'error';
+        job.item.error = String((err && err.message) || err);
+        job.item.attempts = (err && err.attempts) || [];
+        job.item.note = '';
+      }
     }
-    return j;
+    // 只刷新当前正在显示译文的条目；用户在看原文时不触碰 DOM（后台静默填缓存）
+    for (const job of jobs) {
+      if (state.trOn.has(job.e.key) || document.querySelector('.tr-box[data-tr-entry="' + job.e.key + '"] .tr-err')) {
+        refreshTrBoxes(job.e);
+      }
+    }
+    updatePreTrBadge();
   }
 
   function ensureTr(e) {
     if (!trEligible(e)) return null;
+    const to = trTarget();
     const key = trKeyOf(e);
     const hit = state.trCache.get(key);
-    if (hit) return hit;
-    const to = trTarget();
+    if (hit) return hit; // 已在后台缓存（done）或正在翻译（loading）→ 直接复用，绝不重发
     const item = { status: 'loading', text: '', provider: '', error: '', same: false, attempts: [], note: '' };
     state.trCache.set(key, item);
+    foregroundTrActive++;
     (async () => {
-      // 1) 浏览器自带离线模型可用/可下载时优先（0 成本、不联网、不外传）；失败自动落到 2
-      const local = await tryBrowserLocalTr(e, item);
-      if (local && local.text) {
-        item.status = 'done';
-        item.text = local.text;
-        item.provider = local.provider;
-        item.same = false;
-        item.note = '';
-        return;
-      }
-      // 2) 服务端免费多源链路（Edge → Google → 可选 LLM），自动切换并缓存
-      const j = await fetchServerTr(trSourceOf(e), to);
-      item.status = 'done';
-      item.text = j.text || '';
-      item.provider = j.provider || '';
-      item.same = !!j.same;
-      item.note = '';
-    })()
-      .catch((err) => {
-        item.status = 'error';
-        item.error = String((err && err.message) || err);
-        item.attempts = (err && err.attempts) || [];
-        item.note = '';
-      })
-      .finally(() => refreshTrBoxes(e));
+      try {
+        // 浏览器内置离线模型可用时优先本地翻（0 成本、不外传）
+        const local = await tryBrowserLocalTr(e, item);
+        if (local && local.text) {
+          item.status = 'done';
+          item.text = local.text;
+          item.provider = local.provider;
+          item.same = false;
+          item.note = '';
+          if (state.trOn.has(e.key)) refreshTrBoxes(e);
+          return;
+        }
+      } catch (err) {}
+      await runTrJobs([{ key, text: trSourceOf(e), to, item, e }], false);
+    })().finally(() => {
+      foregroundTrActive = Math.max(0, foregroundTrActive - 1);
+    });
     return item;
   }
+
+  // ---------- 后台预翻译调度：优先级=手动点击 > 屏幕可见区 > 当前选中轮次 > 其余思考/回复/提问 ----------
+  function preTrScope(e) {
+    if (e.kind !== 'thinking' && e.kind !== 'reply' && e.kind !== 'user') return false;
+    return trEligible(e);
+  }
+
+  function updatePreTrBadge() {
+    const el = document.getElementById('pre-tr-status');
+    const chk = document.getElementById('chk-pre-tr');
+    if (chk) chk.checked = !!state.preTrEnabled;
+    if (!el) return;
+    if (!state.model || OFFLINE || !state.preTrEnabled) {
+      el.textContent = '';
+      el.classList.remove('is-ready');
+      return;
+    }
+    const to = trTarget();
+    const cands = state.model.entries.filter(preTrScope);
+    if (!cands.length) {
+      el.textContent = '';
+      el.classList.remove('is-ready');
+      return;
+    }
+    let done = 0;
+    for (const e of cands) {
+      const it = state.trCache.get(trKeyForText(trSourceOf(e), to));
+      if (it && it.status === 'done') done++;
+    }
+    if (done >= cands.length) {
+      el.textContent = t('preTrReadyShort');
+      el.classList.add('is-ready');
+    } else {
+      el.textContent = t('preTrProgressShort', { done, total: cands.length });
+      el.classList.remove('is-ready');
+    }
+  }
+
+  function pickPreTrJobs(maxN) {
+    const to = trTarget();
+    const vh = window.innerHeight || 800;
+    const visibleKeys = new Set();
+    document.querySelectorAll('.entry[data-key]').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.bottom > -vh * 0.25 && r.top < vh * 1.25) visibleKeys.add(el.dataset.key);
+    });
+    const rest = [];
+    for (const e of state.model.entries) {
+      if (!preTrScope(e)) continue;
+      const key = trKeyForText(trSourceOf(e), to);
+      const cached = state.trCache.get(key);
+      // done/loading 不重复；error 不自动后台重试（避免死循环打接口），只由用户手动点重试
+      if (cached && cached.status !== '') continue;
+      const pri = visibleKeys.has(e.key) ? 0 : (state.scope !== 'all' && e.turnIndex === state.scope ? 1 : 2);
+      rest.push({ e, key, text: trSourceOf(e), to, pri });
+    }
+    rest.sort((a, b) => a.pri - b.pri);
+    const picked = rest.slice(0, maxN);
+    return picked.map((j) => {
+      const item = { status: 'loading', text: '', provider: '', error: '', same: false, attempts: [], note: '' };
+      state.trCache.set(j.key, item);
+      return { key: j.key, text: j.text, to: j.to, item, e: j.e };
+    });
+  }
+
+  function preTrTick() {
+    preTrTimer = null;
+    if (!state.preTrEnabled || OFFLINE || state.view !== 'record' || !state.model) return;
+    if (document.hidden || foregroundTrActive > 0 || preTrRunning) {
+      schedulePreTrTick(900);
+      return;
+    }
+    const batch = pickPreTrJobs(6);
+    updatePreTrBadge();
+    if (!batch.length) {
+      schedulePreTrTick(5000); // 空闲低频检查（不联网），方便实时会话新增内容或滚动时触发
+      return;
+    }
+    preTrRunning = true;
+    runTrJobs(batch, true)
+      .catch(() => {})
+      .finally(() => {
+        preTrRunning = false;
+        schedulePreTrTick(300); // 批间留 300ms 喘息，温和对待免费接口，避免限流
+      });
+  }
+
+  function schedulePreTrTick(delay = 500, force = false) {
+    if (preTrTimer && !force) return;
+    if (preTrTimer) { clearTimeout(preTrTimer); preTrTimer = null; }
+    updatePreTrBadge();
+    if (!state.preTrEnabled || OFFLINE) return;
+    preTrTimer = setTimeout(preTrTick, delay);
+  }
+
   function shortProviderName(p) {
     if (p === 'edge') return state.lang === 'en' ? 'Edge' : '微软';
     if (p === 'google') return 'Google';
@@ -2784,9 +2943,12 @@
       '</main>';
     window.scrollTo(0, y);
     applyZoom();
+    updatePreTrBadge();
+    schedulePreTrTick(600);
   }
 
   function renderListArea() {
+    schedulePreTrTick(800);
     const v = computeView();
     const chips = $('#chips-row');
     const list = $('#list');
@@ -2823,6 +2985,7 @@
   function setLang(lang) {
     if (lang !== 'zh' && lang !== 'en') return;
     state.lang = lang;
+    schedulePreTrTick(400, true);
     state.trOn.clear();
     savePref('lang', lang);
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
@@ -2849,7 +3012,7 @@
     if (state.marked.has(key)) state.marked.delete(key);
     else state.marked.add(key);
     // 顶栏计数
-    const sw = document.querySelector('.sw-text');
+    const sw = document.getElementById('hide-marked-label');
     if (sw) sw.innerHTML = t('hideMarked') + ' <b>' + state.marked.size + '</b>';
     if (state.hideMarked) renderListArea();
     else {
@@ -3137,7 +3300,7 @@
           '<li><b>看别人的记录</b>：在首页点「导入日志」，或直接把 <code>.jsonl</code> 会话文件拖进窗口（支持 WorkBuddy / WorkBuddy AI），只在本地解析。</li>' +
           '</ul></section>' +
           '<section><h4>快捷键</h4><p><kbd>/</kbd> 聚焦搜索　<kbd>Esc</kbd> 关闭预览 / 弹窗</p></section>' +
-          '<section><h4>数据与隐私</h4><p>只监听 127.0.0.1。默认不外发任何文本；只有你点某一条的「中文/EN」时，才把这一条文本发给翻译源：优先用浏览器自带离线翻译（若可用），其次微软 Edge 免密钥接口，失败自动换 Google 兜底，结果缓存在本机 <code>~/.think-replay/</code>。也可设 <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> 用自配 LLM，或设 <code>off</code> 关闭。导出文件默认自动打码疑似密钥，屏幕上的原文不打码；「原始文件包」保留未打码原始日志，请勿外传。</p></section>'
+          '<section><h4>数据与隐私</h4><p>只监听 127.0.0.1。默认不外发任何文本；译文只发给翻译源，记录原文不改写。顶栏「后台预翻译」默认开启：打开会话后会在后台把<strong>思考 / 回复 / 提问</strong>的外文预先译好存到本机（优先微软 Edge 免费接口、失败自动换 Google；若浏览器本地离线模型可用则优先离线），只填缓存不改屏幕原文，你点「中文」时秒切；命令日志不预翻译，手动点时才翻。关掉「后台预翻译」后，只有手动点某条译文时才把该条文本发出去。译文缓存在本机 <code>~/.think-replay/translate-cache/</code>（跨会话、重启不失效）；也可设 <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> 用自配 LLM 或 <code>off</code> 关闭翻译。导出文件默认自动打码疑似密钥，屏幕上的原文不打码；「原始文件包」保留未打码原始日志，请勿外传。</p></section>'
         );
       }
       return (
@@ -3330,6 +3493,7 @@
   //  打开会话 / 路由 / 错误页
   // ============================================================
   function setTrace(tr) {
+    if (preTrTimer) { clearTimeout(preTrTimer); preTrTimer = null; }
     state.trace = tr;
     state.model = buildModel(tr);
     _catCache = null;
@@ -3614,7 +3778,11 @@
     app.addEventListener('change', (ev) => {
       const el = ev.target;
       if (!el || !el.id) return;
-      if (el.id === 'chk-hide-marked') {
+      if (el.id === 'chk-pre-tr') {
+        state.preTrEnabled = !!el.checked;
+        savePref('preTr', state.preTrEnabled ? '1' : '0');
+        schedulePreTrTick(200, true);
+      } else if (el.id === 'chk-hide-marked') {
         state.hideMarked = el.checked;
         state.limit = 400;
         renderListArea();
@@ -3765,6 +3933,7 @@
   function init() {
     state.lang = loadPref('lang', 'zh') === 'en' ? 'en' : 'zh';
     state.fontScale = Math.max(80, Math.min(140, Number(loadPref('fontScale', '100')) || 100));
+    state.preTrEnabled = !OFFLINE && loadPref('preTr', '1') !== '0';
     document.documentElement.lang = state.lang === 'en' ? 'en' : 'zh-CN';
     bind();
     applyZoom();
@@ -3778,6 +3947,19 @@
     }
 
     setupDropZone();
+    if (!OFFLINE) {
+      window.addEventListener('scroll', () => {
+        if (!state.preTrEnabled || state.view !== 'record') return;
+        const now = Date.now();
+        if (now - lastScrollPreTrTs > 1000) {
+          lastScrollPreTrTs = now;
+          schedulePreTrTick(800);
+        }
+      }, { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) schedulePreTrTick(400);
+      });
+    }
     window.addEventListener('hashchange', route);
     state.homeTimer = setInterval(() => {
       if (state.view !== 'home' || document.hidden) return;

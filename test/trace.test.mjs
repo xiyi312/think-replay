@@ -335,7 +335,8 @@ test('translate: Edge 优先（批量+代码保护），失败自动降级 Googl
     assert.equal(r2.attempts[0].provider, 'edge');
     assert.ok(calls.filter((u) => u.includes('translate.googleapis.com')).length > beforeGoogle);
 
-    // 两家都失败 -> 报错带各家原因
+    // 两家都失败 -> 报错带各家原因（先清冷却确保两家都参与）
+    tr.clearMemoryCache();
     globalThis.fetch = async () => ({ ok: false, status: 429, text: async () => '429' });
     await assert.rejects(
       tr.translateText({ text: 'Yet another brand new English sentence that is definitely not cached.', to: 'zh-CN' }),
@@ -349,6 +350,164 @@ test('translate: Edge 优先（批量+代码保护），失败自动降级 Googl
       tr.translateText({ text: 'Fresh sentence for privacy provider verification without external network requests.', to: 'zh-CN' }),
       (e) => e.status === 503
     );
+  } finally {
+    globalThis.fetch = savedFetch;
+    if (savedProv === undefined) delete process.env.THINK_REPLAY_TRANSLATE_PROVIDER; else process.env.THINK_REPLAY_TRANSLATE_PROVIDER = savedProv;
+    if (savedProxy === undefined) delete process.env.THINK_REPLAY_TRANSLATE_PROXY; else process.env.THINK_REPLAY_TRANSLATE_PROXY = savedProxy;
+    if (savedCache === undefined) delete process.env.THINK_REPLAY_TRANSLATE_CACHE; else process.env.THINK_REPLAY_TRANSLATE_CACHE = savedCache;
+    if (savedLlm === undefined) delete process.env.THINK_REPLAY_LLM_BASE_URL; else process.env.THINK_REPLAY_LLM_BASE_URL = savedLlm;
+    tr.clearMemoryCache();
+  }
+});
+
+// ---------- 持久化缓存、跨条目批量、迁移与冷却熔断 ----------
+test('translate: 分文件磁盘缓存跨内存清空仍命中，不发网络请求', async () => {
+  const os = await import('node:os');
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tr-cache-test-'));
+  const savedFetch = globalThis.fetch;
+  const savedCache = process.env.THINK_REPLAY_TRANSLATE_CACHE;
+  const savedDir = process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR;
+  const savedProv = process.env.THINK_REPLAY_TRANSLATE_PROVIDER;
+  const savedProxy = process.env.THINK_REPLAY_TRANSLATE_PROXY;
+  process.env.THINK_REPLAY_TRANSLATE_CACHE = 'on';
+  process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR = tmp;
+  process.env.THINK_REPLAY_TRANSLATE_PROVIDER = 'edge';
+  process.env.THINK_REPLAY_TRANSLATE_PROXY = 'off';
+  let netCalls = 0;
+  globalThis.fetch = async (url, init) => {
+    netCalls++;
+    const arr = JSON.parse(init.body);
+    return { ok: true, status: 200, text: async () => JSON.stringify(arr.map((s) => ({ translations: [{ text: '【译】' + s }] }))) };
+  };
+  try {
+    tr.clearMemoryCache();
+    const text = 'This sentence is specific enough to test persistent disk caching across restarts of the server process.';
+    const r1 = await tr.translateText({ text, to: 'zh-CN' });
+    assert.equal(r1.cached, false);
+    assert.equal(netCalls, 1);
+    // 模拟重启：清掉内存缓存与 loaded 标志
+    tr.clearMemoryCache();
+    assert.ok(fs.existsSync(path.join(tmp)) && fs.readdirSync(tmp).length >= 1, '哈希分目录已写入磁盘');
+    const r2 = await tr.translateText({ text, to: 'zh-CN' });
+    assert.equal(r2.cached, true);
+    assert.equal(r2.text, r1.text);
+    assert.equal(netCalls, 1, '从磁盘命中缓存没有再发网络请求');
+  } finally {
+    globalThis.fetch = savedFetch;
+    if (savedCache === undefined) delete process.env.THINK_REPLAY_TRANSLATE_CACHE; else process.env.THINK_REPLAY_TRANSLATE_CACHE = savedCache;
+    if (savedDir === undefined) delete process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR; else process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR = savedDir;
+    if (savedProv === undefined) delete process.env.THINK_REPLAY_TRANSLATE_PROVIDER; else process.env.THINK_REPLAY_TRANSLATE_PROVIDER = savedProv;
+    if (savedProxy === undefined) delete process.env.THINK_REPLAY_TRANSLATE_PROXY; else process.env.THINK_REPLAY_TRANSLATE_PROXY = savedProxy;
+    tr.clearMemoryCache();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('translate: 旧版整文件 JSON 缓存自动迁移且不丢数据', async () => {
+  const os = await import('node:os');
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const crypto = await import('node:crypto');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tr-legacy-test-'));
+  const legacyFile = path.join(tmp, 'legacy-cache.json');
+  const to = 'zh-CN';
+  const text = 'Legacy cached sentence about migrating older translation files safely.';
+  const hash = crypto.createHash('sha256').update(to + '\n' + text).digest('hex');
+  fs.writeFileSync(legacyFile, JSON.stringify({ v: 1, items: { [hash]: { t: '迁移后的译文', p: 'google', a: 123 } } }), 'utf8');
+
+  const savedFetch = globalThis.fetch;
+  const savedCache = process.env.THINK_REPLAY_TRANSLATE_CACHE;
+  const savedDir = process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR;
+  process.env.THINK_REPLAY_TRANSLATE_CACHE = legacyFile;
+  delete process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR;
+  globalThis.fetch = async () => { throw new Error('should not hit network'); };
+  try {
+    tr.clearMemoryCache();
+    const r = await tr.translateText({ text, to });
+    assert.equal(r.text, '迁移后的译文');
+    assert.equal(r.cached, true);
+    assert.ok(!fs.existsSync(legacyFile) && fs.existsSync(legacyFile + '.migrated'), '旧文件已改名保留');
+  } finally {
+    globalThis.fetch = savedFetch;
+    if (savedCache === undefined) delete process.env.THINK_REPLAY_TRANSLATE_CACHE; else process.env.THINK_REPLAY_TRANSLATE_CACHE = savedCache;
+    if (savedDir === undefined) delete process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR; else process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR = savedDir;
+    tr.clearMemoryCache();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('translateBatch: 多条思考合并成一次 Edge 批量请求；Edge 失败后下批跳过冷却直接走 Google', async () => {
+  const savedFetch = globalThis.fetch;
+  const savedProv = process.env.THINK_REPLAY_TRANSLATE_PROVIDER;
+  const savedProxy = process.env.THINK_REPLAY_TRANSLATE_PROXY;
+  const savedCache = process.env.THINK_REPLAY_TRANSLATE_CACHE;
+  const savedLlm = process.env.THINK_REPLAY_LLM_BASE_URL;
+  process.env.THINK_REPLAY_TRANSLATE_PROVIDER = 'auto';
+  process.env.THINK_REPLAY_TRANSLATE_PROXY = 'off';
+  process.env.THINK_REPLAY_TRANSLATE_CACHE = 'off';
+  delete process.env.THINK_REPLAY_LLM_BASE_URL;
+
+  let edgeHttp = 0;
+  let googleHttp = 0;
+  let edgeSizes = [];
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.includes('edge.microsoft.com')) {
+      edgeHttp++;
+      const arr = JSON.parse(init.body);
+      edgeSizes.push(arr.length);
+      return { ok: true, status: 200, text: async () => JSON.stringify(arr.map((s) => ({ translations: [{ text: '【E】' + s }] }))) };
+    }
+    if (u.includes('translate.googleapis.com')) {
+      googleHttp++;
+      return { ok: true, status: 200, text: async () => JSON.stringify([[['【G】译文', 'src']]]) };
+    }
+    throw new Error('unexpected ' + u);
+  };
+
+  try {
+    tr.clearMemoryCache();
+    const batch = [
+      'First distinct English paragraph about investigating slow database queries in production systems.',
+      'Second distinct English paragraph about checking connection pools and query indexes for bottlenecks.',
+      'Third distinct English paragraph about rewriting SQL queries with proper pagination and limits.',
+    ];
+    const r1 = await tr.translateBatch({ texts: batch, to: 'zh-CN' });
+    assert.equal(r1.results.length, 3);
+    assert.ok(r1.results.every((x) => x.provider === 'edge' && x.text.includes('【E】')));
+    assert.equal(edgeHttp, 1, '3 条文本合并进 1 次 Edge HTTP 请求');
+    assert.equal(edgeSizes[0], 3);
+    assert.ok(!r1.results[0].text.includes('【E】Second'), '每条译文没有串行混淆');
+
+    // 再次翻同样内容 → 全部命中缓存，0 次网络
+    const r2 = await tr.translateBatch({ texts: batch, to: 'zh-CN' });
+    assert.ok(r2.results.every((x) => x.cached === true));
+    assert.equal(edgeHttp, 1);
+
+    // 让 Edge 下一次失败（429）→ 第一批走 auto 冷却 → 后续紧跟着的批量直接走 Google
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      if (u.includes('edge.microsoft.com')) { edgeHttp++; return { ok: false, status: 429, text: async () => '429' }; }
+      googleHttp++;
+      return { ok: true, status: 200, text: async () => JSON.stringify([[['【G】备用译文', 'src']]]) };
+    };
+    const beforeEdge = edgeHttp;
+    const r3 = await tr.translateBatch({
+      texts: ['Fresh unique English alpha paragraph number one for cooldown verification.', 'Fresh unique English beta paragraph number two for cooldown verification.'],
+      to: 'zh-CN',
+    });
+    assert.ok(r3.results.every((x) => x.provider === 'google' && x.text.includes('【G】')));
+    const afterFirst = edgeHttp;
+    // 下批紧接着发：Edge 还在冷却中，不应再新增 Edge 请求
+    const r4 = await tr.translateBatch({
+      texts: ['Fresh unique English gamma paragraph number three for cooldown verification.', 'Fresh unique English delta paragraph number four for cooldown verification.'],
+      to: 'zh-CN',
+    });
+    assert.ok(r4.results.every((x) => x.provider === 'google'));
+    assert.equal(edgeHttp, afterFirst, '冷却期内第二批不再撞 Edge');
+    assert.ok(afterFirst - beforeEdge <= 1, '第一批失败后立即停止剩余 Edge 批次');
   } finally {
     globalThis.fetch = savedFetch;
     if (savedProv === undefined) delete process.env.THINK_REPLAY_TRANSLATE_PROVIDER; else process.env.THINK_REPLAY_TRANSLATE_PROVIDER = savedProv;
