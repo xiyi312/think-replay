@@ -64,6 +64,34 @@ function modelOf(d) {
   return pd.requestModelName || pd.requestModelId || pd.model || '';
 }
 
+// 首页摘要用：哪些工具会改文件（用于卡片上显示「改了 N 个文件」）
+const FILE_WRITE_TOOLS = new Set(['write', 'edit', 'multiedit', 'notebookedit', 'create_file', 'write_file', 'edit_file', 'str_replace_editor', 'apply_patch']);
+const ARG_PATH_KEYS = ['file_path', 'filePath', 'path', 'file', 'target_file', 'notebook_path'];
+
+function changedPathOfCall(raw) {
+  if (raw == null) return '';
+  let a = raw;
+  if (typeof raw === 'string') {
+    const t = raw.trim();
+    if (!t || t[0] !== '{') return '';
+    try {
+      a = JSON.parse(t);
+    } catch {
+      return '';
+    }
+  }
+  if (!a || typeof a !== 'object') return '';
+  for (const k of ARG_PATH_KEYS) if (typeof a[k] === 'string' && a[k].trim()) return a[k].trim();
+  return '';
+}
+
+function resultLooksFailed(status, output) {
+  if (/error|fail|denied/i.test(String(status || ''))) return true;
+  const text = output && typeof output === 'object' && typeof output.text === 'string' ? output.text : typeof output === 'string' ? output : '';
+  const m = /Exit Code:\s*(-?\d+)/i.exec(text);
+  return !!m && Number(m[1]) !== 0;
+}
+
 /**
  * 用同一套解析逻辑创建适配器实例。
  * @param {{ id: string, name: string, envVar: string, defaultRoot: string }} opts
@@ -109,6 +137,8 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
     let tools = 0;
     let replies = 0;
     let internal = 0;
+    let failed = 0;
+    const changedFiles = new Set();
     let firstQuery = '';
 
     let lines;
@@ -141,8 +171,17 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
         case 'reasoning':
           thinking++;
           break;
-        case 'function_call':
+        case 'function_call': {
           tools++;
+          const nm = String(d.name || '').toLowerCase();
+          if (FILE_WRITE_TOOLS.has(nm)) {
+            const p = changedPathOfCall(d.arguments);
+            if (p) changedFiles.add(p);
+          }
+          break;
+        }
+        case 'function_call_result':
+          if (resultLooksFailed(d.status, d.output)) failed++;
           break;
         case 'message':
           if (d.role === 'user') {
@@ -179,6 +218,8 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
         thinking,
         tools,
         replies,
+        filesChanged: changedFiles.size,
+        failed,
       },
     };
     metaCache.set(file, { key, meta });

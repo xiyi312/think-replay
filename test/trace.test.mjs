@@ -249,3 +249,10 @@ test('buildTrace: 只有内部事件、还没有用户消息时不丢内容', ()
   assert.equal(trace.turns[0].steps[0].kind, 'internal');
   assert.equal(trace.session.counts.internal, 1);
 });
+
+test('workbuddy.scanMeta: 首页卡片用的改动文件数与失败次数', () => {
+  const list = wb.listSessions();
+  const m = list.find((x) => x.title === '修复登录 bug');
+  assert.equal(m.counts.filesChanged, 1); // Edit src/login.js；Read 不算改动
+  assert.equal(m.counts.failed, 0);
+});

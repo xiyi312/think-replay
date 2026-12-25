@@ -197,7 +197,7 @@ function publicSession(meta, agentName) {
     cwd: meta.cwd || '',
     startedAt: meta.startedAt || 0,
     updatedAt: meta.updatedAt || 0,
-    counts: meta.counts || { turns: 0, steps: 0, thinking: 0, tools: 0, replies: 0 },
+    counts: meta.counts || { turns: 0, steps: 0, thinking: 0, tools: 0, replies: 0, filesChanged: 0, failed: 0 },
     running: Date.now() - (meta.updatedAt || 0) < RUNNING_WINDOW_MS,
   };
 }
@@ -205,9 +205,10 @@ function publicSession(meta, agentName) {
 export function createServer() {
   const traceCache = new Map(); // id -> { key, trace }
 
-  function collectSessions() {
+  function collectSessions(includeHidden = false) {
     const out = [];
     for (const adapter of listAdapters()) {
+      if (adapter.hidden && !includeHidden) continue;
       if (!adapterAvailable(adapter)) continue;
       let list = [];
       try {
@@ -223,7 +224,7 @@ export function createServer() {
 
   function findSession(id) {
     const sourceId = String(id).split(':')[0];
-    for (const item of collectSessions()) {
+    for (const item of collectSessions(true)) {
       if (item.meta.id === id && item.adapter.id === sourceId) return item;
     }
     return null;
@@ -367,7 +368,7 @@ export function createServer() {
 
     if (pathname === '/api/adapters') {
       return sendJson(res, 200, {
-        adapters: listAdapters().map((a) => {
+        adapters: listAdapters().filter((a) => !a.hidden).map((a) => {
           const ok = adapterAvailable(a);
           let count = 0;
           if (ok) {
@@ -385,6 +386,20 @@ export function createServer() {
     if (pathname === '/api/sessions') {
       const items = collectSessions().map(({ adapter, meta }) => publicSession(meta, adapter.name || adapter.id));
       return sendJson(res, 200, { sessions: items, generatedAt: Date.now() });
+    }
+
+    if (pathname === '/api/demo/sessions') {
+      // 内置合成示例：给「看示例」按钮用（不出现在正常会话列表里）
+      const demo = listAdapters().find((a) => a.id === 'demo');
+      let items = [];
+      if (demo && adapterAvailable(demo)) {
+        try {
+          items = (demo.listSessions() || []).map((meta) => publicSession(meta, demo.name || '示例对话'));
+        } catch {
+          items = [];
+        }
+      }
+      return sendJson(res, 200, { sessions: items });
     }
 
     if (pathname.startsWith('/api/trace/')) {

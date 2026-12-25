@@ -10,7 +10,9 @@
 //   readSession(meta): RawEvent[]      RawEvent 见 src/core/build.js 顶部注释
 //   watchKey?(meta): string            实时跟随时的文件路径（缺省用 meta.file）
 
-import workbuddy, { workbuddyAI } from './workbuddy.mjs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import workbuddy, { workbuddyAI, createWorkbuddyAdapter } from './workbuddy.mjs';
 
 const registry = new Map();
 
@@ -44,3 +46,10 @@ export function adapterAvailable(adapter) {
 // —— 内置适配器 ——
 registerAdapter(workbuddy);
 registerAdapter(workbuddyAI); // WorkBuddy AI（~/.workbuddy-ai/projects，记录格式与 WorkBuddy 相同）
+
+// 内置合成示例（examples/demo）：不在首页/Agent 栏露出，只在「看示例」或 #/s/demo:... 时使用
+const demoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'examples', 'demo', 'workbuddy');
+const demoAdapter = registerAdapter(
+  createWorkbuddyAdapter({ id: 'demo', name: '示例对话', envVar: 'THINK_REPLAY_DEMO_DIR', defaultRoot: demoRoot })
+);
+demoAdapter.hidden = true;

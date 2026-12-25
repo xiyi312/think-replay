@@ -37,30 +37,89 @@
       scopeAll: '全部记录',
       scopeGroup: '仅第 {n} 轮',
       exportJson: '导出 JSON',
+      exportJsonTitle: '导出 JSON：给程序或排查问题用的完整结构化数据',
+      exportHtml: '导出网页',
+      exportHtmlTitle: '导出单个 HTML 文件：发给同事，对方双击就能看（不含图片，离线可看）',
       rawFile: '原始文件包',
+      rawFileTitle: '下载原始记录包（zip：原始日志 + 相关图片）',
       help: '使用说明',
+      linkCopied: '页面链接已复制',
+      exportHtmlToast: '正在生成离线网页…',
       fontDown: '缩小文字',
       fontUp: '放大文字',
-      homeH1: '全部会话',
-      homeH1Em: '执行记录',
-      homeSub: '本机找到 {n} 个会话 · 来自 {agents} · 点任意一个，查看它的逐条执行记录',
+      homeH1: 'AI 刚才',
+      homeH1Em: '做了什么？',
+      homeSub: '本机找到 {n} 个对话 · 来自 {agents} · 挑一个，先看结论、改动和报错',
       agentLabel: 'Agent',
       agentAll: '全部',
-      homeRailNote: '按 Agent 筛选会话；只读本机数据，不会上传。',
-      homeEmptyAgent: '这个 Agent 还没有会话。',
-      homeEmpty: '还没有找到任何会话。先跑一个 WorkBuddy 会话，再点右上角「刷新」。',
+      homeRailNote: '按 Agent 筛选对话；只读本机数据，不会上传。',
+      homeEmptyTitle: '还没有找到对话记录',
+      homeEmptyStep1: '打开 WorkBuddy 随便聊一句，或让它跑一个任务',
+      homeEmptyStep2: '回到这里点「刷新」；还没出现就看看左侧的 Agent 筛选',
+      homeEmptyHint: '本工具只读本机记录，不会上传任何内容。',
+      homeEmptyAgent: '这个 Agent 还没有对话记录。',
+      homeEmpty: '还没有找到对话记录。',
       homeRefresh: '刷新',
-      homeSearchPh: '筛选 标题 / 工作区 / 模型…',
+      homeSearchPh: '按标题、工作区或模型查找…',
+      demoBtn: '看示例',
+      demoBtnTitle: '打开内置的合成示例对话，先体验一下（不含真实数据）',
+      demoUnavailable: '没有找到内置示例数据',
+      homeEmptyDemo: '先看一个示例对话 →',
+      cardTurns: '{n} 轮对话',
+      cardFiles: '改了 {n} 个文件',
+      cardFilesNone: '没改文件',
+      cardFailed: '出错 {n} 次',
+      cardNoFail: '没记录到报错',
+      cardInternal: '内部续跑 {n} 次',
+      cardDuration: '用时 {d}',
+      dgKicker: '30 秒看懂',
+      dgTitle: '先看结论：这次对话干了什么',
+      dgOutcomeOk: '没有记录到失败的命令或工具，最后给出了答复',
+      dgOutcomeWarn: '过程里出现过 {n} 次报错，最后仍给出了答复（可逐条点开看）',
+      dgOutcomeNoReply: '对话停在半路，还没有最终答复',
+      dgOutcomeRunning: 'AI 正在处理这次任务，结果还没出来',
+      dgMeta: '{turns} 轮对话 · 用时 {dur}{internal}',
+      dgMetaInternal: ' · 内部续跑 {n} 次',
+      dgFactTurns: '真实提问',
+      dgFactTurnsUnit: '轮',
+      dgFactFiles: '改过的文件',
+      dgFactFilesUnit: '个',
+      dgFactCmd: '命令 / 工具',
+      dgFactCmdUnit: '次',
+      dgFactCmdSub: '其中命令 {n} 条',
+      dgFactErrors: '报错',
+      dgFactErrorsUnit: '次',
+      dgFactErrorsNone: '没有记录到',
+      dgFinalCap: 'AI 最后说',
+      dgFinalCapRunning: 'AI 最近一次回复',
+      dgFinalEmpty: '还没有最终答复',
+      dgFinalBtn: '看完整答复',
+      dgFilesCap: '改过的文件',
+      dgFilesEmpty: '没有修改文件（只读取或执行了命令）',
+      dgFilesMore: '还有 {n} 个，见「文件与校验值」',
+      dgFileCount: '改 / 写 {n} 次',
+      dgOpW: '写',
+      dgOpE: '改',
+      dgErrorsCap: '出错的地方',
+      dgErrorsEmpty: '记录里没有失败的命令或工具',
+      dgErrorsMore: '查看全部 {n} 条报错',
+      dgKeyBtn: '只看重点（{n} 条）',
+      dgKeyOn: '正在只看重点 · 点此看全部',
+      dgCopyLink: '复制本页链接',
+      dgExport: '导出网页发给同事',
+      dgExportSub: '单个 HTML 文件，离线可看，不含图片',
+      dgKeyChip: '只看重点',
+      dgKeyChipOn: '看全部',
       recordSuffix: '执行记录',
       crumbBack: '会话回看',
       live: '实时跟随',
       heroLinkLast: '最后答复',
       heroLinkFirst: '最早输入',
       heroLinkTech: '技术对照',
-      overviewTag: '轨迹取样',
-      overviewLink: '全部轨迹',
-      thumbAlt: '会话轨迹总览',
-      notice: '原命令、工具参数、执行输出都可以逐条展开核对；思考与系统注入默认折叠。点单条展开原文，点左侧目录切换分组或看对照，点上方缩略图放大预览。',
+      overviewTag: '全程节奏图',
+      overviewLink: '看大图',
+      thumbAlt: '整段对话的步骤节奏图',
+      notice: '先看上面的结论就够了；想核对细节，展开任意一条看原文。左边按你的真实提问分轮，AI 内部自动续跑会缩进挂在对应轮次下。',
       sourceLink: '查看来源与缺项',
       railTitle: '记录目录',
       railSummary: '{turns} 轮对话 · {internal} 次内部',
@@ -74,7 +133,7 @@
       internalOther: 'Agent 内部事件',
       internalCount: '内部事件 {n}',
       internalPreviewNote: '仅预览前 4000 字（复制或原始文件可看全文）',
-      heroInternalFragment: '、内部事件 {n} 次',
+      heroInternalFragment: '，其中 AI 内部自动续跑 {n} 次',
       tagInternal: '内部',
       catInternal: '内部',
       statInternal: '内部事件',
@@ -129,7 +188,7 @@
       promptInjected: '系统注入 {n} 字 · 已折叠',
       turnN: '第 {n} 轮',
       groupDesc: '用户提问：「{q}」 · 本轮 {steps} 条记录 · 用时 {dur}',
-      heroDesc: '共 {turns} 轮、{steps} 条记录：思考 {thinking}、对话 {dialog}、命令 {cmd}、文件 {file}、工具 {tool}、协作 {collab}、图片与视频 {media}{internal}；模型 {model}；{start} 至 {end}。原始记录、思考与工具输出均按原文呈现，可逐条核对。',
+      heroDesc: '共 {turns} 轮真实提问、{steps} 条记录{internal}；模型 {model}；{start} 至 {end}。想核对细节，展开下面的条目即可。',
       ovHeader: '思考回放 · 轨迹图',
       ovEmpty: '这次会话还没有步骤',
       ovFooter: '本机生成',
@@ -201,30 +260,89 @@
       scopeAll: 'All entries',
       scopeGroup: 'Turn {n} only',
       exportJson: 'Export JSON',
+      exportJsonTitle: 'Export JSON: full structured data for scripts or debugging',
+      exportHtml: 'Share page',
+      exportHtmlTitle: 'Export one HTML file: send it to a colleague and they can open it offline (images not embedded)',
       rawFile: 'Raw bundle',
+      rawFileTitle: 'Download the raw bundle (zip: original log + referenced images)',
       help: 'Help',
+      linkCopied: 'Page link copied',
+      exportHtmlToast: 'Preparing offline page…',
       fontDown: 'Smaller text',
       fontUp: 'Larger text',
-      homeH1: 'All sessions',
-      homeH1Em: 'execution records',
-      homeSub: '{n} sessions on this machine · from {agents} · pick one to read its record entry by entry',
+      homeH1: 'What did your AI',
+      homeH1Em: 'just do?',
+      homeSub: '{n} conversations found on this machine · from {agents} · pick one to see the outcome, changes and errors first',
       agentLabel: 'Agents',
       agentAll: 'All',
-      homeRailNote: 'Filter sessions by agent. Local only — nothing leaves this machine.',
-      homeEmptyAgent: 'No sessions for this agent yet.',
-      homeEmpty: 'No sessions found. Run a WorkBuddy session first, then click Refresh.',
+      homeRailNote: 'Filter conversations by agent. Local only — nothing leaves this machine.',
+      homeEmptyTitle: 'No conversations found yet',
+      homeEmptyStep1: 'Open WorkBuddy and chat once, or let it run a task',
+      homeEmptyStep2: 'Come back and click Refresh; if it still does not appear, check the agent filter on the left',
+      homeEmptyHint: 'This tool only reads local records and never uploads anything.',
+      homeEmptyAgent: 'No conversations for this agent yet.',
+      homeEmpty: 'No conversations found yet.',
       homeRefresh: 'Refresh',
-      homeSearchPh: 'Filter title / workspace / model…',
+      homeSearchPh: 'Search by title, workspace or model…',
+      demoBtn: 'Try demo',
+      demoBtnTitle: 'Open a built-in synthetic sample conversation to try the viewer (no real data)',
+      demoUnavailable: 'Built-in demo data not found',
+      homeEmptyDemo: 'Try a sample conversation →',
+      cardTurns: '{n} turns',
+      cardFiles: '{n} files changed',
+      cardFilesNone: 'No file changes',
+      cardFailed: '{n} errors',
+      cardNoFail: 'No errors recorded',
+      cardInternal: '{n} internal runs',
+      cardDuration: 'took {d}',
+      dgKicker: '30-second read',
+      dgTitle: 'The gist: what happened in this conversation',
+      dgOutcomeOk: 'No failed commands or tools were recorded, and a final reply was given',
+      dgOutcomeWarn: '{n} errors occurred along the way, and a final reply was still given (click to inspect each)',
+      dgOutcomeNoReply: 'The conversation stopped before a final reply',
+      dgOutcomeRunning: 'The AI is still working on this task; no result yet',
+      dgMeta: '{turns} turns · took {dur}{internal}',
+      dgMetaInternal: ' · {n} internal runs',
+      dgFactTurns: 'Real prompts',
+      dgFactTurnsUnit: 'turns',
+      dgFactFiles: 'Files changed',
+      dgFactFilesUnit: 'files',
+      dgFactCmd: 'Commands / tools',
+      dgFactCmdUnit: 'calls',
+      dgFactCmdSub: 'incl. {n} commands',
+      dgFactErrors: 'Errors',
+      dgFactErrorsUnit: 'errors',
+      dgFactErrorsNone: 'none recorded',
+      dgFinalCap: 'The AI concluded',
+      dgFinalCapRunning: 'Latest from the AI',
+      dgFinalEmpty: 'No final reply yet',
+      dgFinalBtn: 'Read full reply',
+      dgFilesCap: 'Files changed',
+      dgFilesEmpty: 'No files were modified (only reads or commands)',
+      dgFilesMore: '{n} more — see Files & checksums',
+      dgFileCount: '{n} edits/writes',
+      dgOpW: 'W',
+      dgOpE: 'E',
+      dgErrorsCap: 'Where it went wrong',
+      dgErrorsEmpty: 'No failed commands or tools recorded',
+      dgErrorsMore: 'Show all {n} errors',
+      dgKeyBtn: 'Key moments only ({n})',
+      dgKeyOn: 'Key moments only · click to show all',
+      dgCopyLink: 'Copy page link',
+      dgExport: 'Export page to share',
+      dgExportSub: 'One HTML file, works offline, no images inside',
+      dgKeyChip: 'Key moments',
+      dgKeyChipOn: 'Show all',
       recordSuffix: 'Execution Record',
       crumbBack: 'Session review',
       live: 'Live',
       heroLinkLast: 'Final reply',
       heroLinkFirst: 'First input',
       heroLinkTech: 'Technical view',
-      overviewTag: 'Trace sample',
-      overviewLink: 'Full trace',
-      thumbAlt: 'Session trace overview',
-      notice: 'Commands, tool arguments and outputs can be expanded entry by entry; thinking and system context are folded by default. Click an entry for the original text, the left rail to switch groups or open the technical view, and the thumbnail above to zoom the preview.',
+      overviewTag: 'Session pace',
+      overviewLink: 'Open chart',
+      thumbAlt: 'Overall step rhythm of the session',
+      notice: 'The gist above is usually enough; to verify, expand any entry to read the original text. The left rail groups by your real prompts, with the AI’s internal auto-continuations nested under each turn.',
       sourceLink: 'Sources & gaps',
       railTitle: 'Record index',
       railSummary: '{turns} turns · {internal} internal',
@@ -238,7 +356,7 @@
       internalOther: 'Agent internal event',
       internalCount: '{n} internal',
       internalPreviewNote: 'Previewing first 4,000 chars (copy or raw file for full text)',
-      heroInternalFragment: ', {n} internal events',
+      heroInternalFragment: ', incl. {n} internal auto-runs',
       tagInternal: 'Internal',
       catInternal: 'Internal',
       statInternal: 'Internal events',
@@ -293,7 +411,7 @@
       promptInjected: 'system context {n} chars · folded',
       turnN: 'Turn {n}',
       groupDesc: 'User prompt: “{q}” · {steps} entries in this turn · {dur}',
-      heroDesc: '{turns} turns, {steps} entries: {thinking} thinking, {dialog} dialogue, {cmd} commands, {file} files, {tool} tools, {collab} collab, {media} media{internal}; model {model}; {start} – {end}. Original text, thinking and tool output are shown as recorded and can be checked one by one.',
+      heroDesc: '{turns} real prompts · {steps} entries{internal}; model {model}; {start} – {end}. Expand any entry below to verify the details.',
       ovHeader: 'think-replay · trace map',
       ovEmpty: 'No steps in this session yet',
       ovFooter: 'generated locally',
@@ -369,6 +487,26 @@
     if (h < 24) return h + 'h' + String(m % 60).padStart(2, '0') + 'm';
     return Math.floor(h / 24) + 'd' + (h % 24) + 'h';
   };
+  const fmtDurPlain = (ms) => {
+    ms = Math.max(0, Number(ms) || 0);
+    const sec = Math.round(ms / 1000);
+    const en = state.lang === 'en';
+    if (sec < 60) return en ? sec + 's' : sec + ' 秒';
+    const m = Math.floor(sec / 60);
+    const s2 = sec % 60;
+    if (m < 60) {
+      if (en) return s2 ? m + 'm ' + s2 + 's' : m + 'm';
+      return s2 ? m + ' 分 ' + s2 + ' 秒' : m + ' 分钟';
+    }
+    const h = Math.floor(m / 60);
+    const mm = m % 60;
+    if (h < 24) {
+      if (en) return mm ? h + 'h ' + mm + 'm' : h + 'h';
+      return mm ? h + ' 小时 ' + mm + ' 分' : h + ' 小时';
+    }
+    const d = Math.floor(h / 24);
+    return en ? d + 'd ' + (h % 24) + 'h' : d + ' 天 ' + (h % 24) + ' 小时';
+  };
   const pad = (n) => String(n).padStart(2, '0');
   const fmtTime = (ms) => {
     const d = new Date(Number(ms) || 0);
@@ -400,7 +538,7 @@
     const head = Math.ceil(n * 0.34);
     return p.slice(0, head) + '…' + p.slice(-(n - head - 1));
   };
-  const agentName = (src) => ({ workbuddy: 'WorkBuddy', 'workbuddy-ai': 'WorkBuddy AI', 'claude-code': 'Claude Code', codex: 'Codex' }[src] || src || 'Agent');
+  const agentName = (src) => ({ workbuddy: 'WorkBuddy', 'workbuddy-ai': 'WorkBuddy AI', demo: '示例对话', 'claude-code': 'Claude Code', codex: 'Codex' }[src] || src || 'Agent');
   const letterFor = (i) => (i < 26 ? String.fromCharCode(65 + i) : 'G' + (i + 1));
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -440,6 +578,7 @@
     viewMode: 'list', // list | tech | files
     scope: 'all', // 'all' | turnIndex
     phaseScope: null, // 仅看某轮下的某个内部阶段（phaseIndex）
+    keyOnly: false,
     cat: 'all',
     q: '',
     hideMarked: false,
@@ -643,7 +782,77 @@
       }
     });
 
-    return { groups, entries, byKey, files: Array.from(files.values()).sort((a, b) => b.count - a.count) };
+    const model = { groups, entries, byKey, files: Array.from(files.values()).sort((a, b) => b.count - a.count) };
+    model.digest = computeDigest(model, trace);
+    return model;
+  }
+
+  // ============================================================
+  //  「30 秒看懂」摘要：从记录里本地汇总，不调用模型
+  // ============================================================
+  function stripMdBrief(text, max) {
+    let s = String(text || '');
+    s = s
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+      .replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, ' ')
+      .replace(/^\s*[-*]\s+/gm, ' · ')
+      .replace(/[*_`~>|]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return oneL(s, max);
+  }
+
+  function computeDigest(model, trace) {
+    const entries = model.entries;
+    const users = entries.filter((e) => e.kind === 'user');
+    const replies = entries.filter((e) => e.kind === 'reply' && e.step && String(e.step.text || '').trim());
+    const lastReply = replies.length ? replies[replies.length - 1] : null;
+    const failures = entries.filter((e) => e.failed);
+    const changed = new Map();
+    for (const e of entries) {
+      if (e.kind !== 'file' || !e.path) continue;
+      const nm = String((e.tool && e.tool.name) || '').toLowerCase();
+      const op = FILE_TOOLS[nm] || 'r';
+      if (op !== 'w' && op !== 'e') continue;
+      let f = changed.get(e.path);
+      if (!f) {
+        f = { path: e.path, count: 0, w: 0, e: 0, firstKey: e.key, lastKey: e.key, lastAt: e.at };
+        changed.set(e.path, f);
+      }
+      f.count++;
+      f[op]++;
+      f.lastKey = e.key;
+      f.lastAt = e.at;
+    }
+    const files = Array.from(changed.values()).sort((a, b) => b.lastAt - a.lastAt);
+    const keyKeys = new Set();
+    for (const e of users) keyKeys.add(e.key);
+    for (const e of failures) keyKeys.add(e.key);
+    for (const f of files) {
+      keyKeys.add(f.lastKey);
+      keyKeys.add(f.firstKey);
+    }
+    if (lastReply) keyKeys.add(lastReply.key);
+    if (!lastReply && entries.length) keyKeys.add(entries[entries.length - 1].key);
+    const tools = entries.filter((e) => e.kind === 'command' || e.kind === 'file' || e.kind === 'tool' || e.kind === 'collab' || e.kind === 'media');
+    const meta = (trace && trace.session) || {};
+    const counts = meta.counts || {};
+    return {
+      turns: counts.turns != null ? counts.turns : users.length,
+      internal: counts.internal || 0,
+      commands: entries.filter((e) => e.kind === 'command').length,
+      toolCalls: tools.length,
+      failures,
+      files,
+      lastReply,
+      lastReplyText: lastReply ? stripMdBrief(lastReply.step.text, 190) : '',
+      keyKeys,
+      durationMs: meta.durationMs || 0,
+      endedAt: meta.endedAt || 0,
+    };
   }
 
   function countsOf(entries) {
@@ -795,7 +1004,8 @@
     return e._hay;
   }
   function computeView() {
-    const base = scopedEntries();
+    const baseAll = scopedEntries();
+    const base = state.keyOnly && state.model && state.model.digest ? baseAll.filter((e) => state.model.digest.keyKeys.has(e.key)) : baseAll;
     const q = state.q.trim().toLowerCase();
     const searched = q ? base.filter((e) => haystackOf(e).indexOf(q) > -1) : base;
     const counts = countsOf(searched);
@@ -1037,8 +1247,9 @@
           .map((g) => '<option value="' + g.index + '"' + (state.scope === g.index ? ' selected' : '') + '>' + esc(t('scopeGroup', { n: g.index })) + '</option>')
           .join('') +
         '</select></span>' +
-        '<button class="btn" id="btn-export-json">' + SVG.dl + t('exportJson') + '</button>' +
-        (OFFLINE ? '' : '<button class="btn primary" id="btn-raw">' + SVG.dl + t('rawFile') + '</button>');
+        (OFFLINE ? '' : '<button class="btn primary" id="btn-export-html" title="' + esc(t('exportHtmlTitle')) + '">' + SVG.dl + t('exportHtml') + '</button>') +
+        '<button class="btn" id="btn-export-json" title="' + esc(t('exportJsonTitle')) + '">' + SVG.dl + t('exportJson') + '</button>' +
+        (OFFLINE ? '' : '<button class="btn" id="btn-raw" title="' + esc(t('rawFileTitle')) + '">' + SVG.dl + t('rawFile') + '</button>');
     } else {
       right += '<button class="btn ghost" id="btn-help">' + t('help') + '</button>';
     }
@@ -1067,21 +1278,23 @@
   function sessionCardHtml(s) {
     const c = s.counts || {};
     const live = s.running ? '<span class="sc-live"><i></i>' + (state.lang === 'en' ? 'running' : '进行中') + '</span>' : '';
-    const parts = [
-      '<span class="pill">' + (c.turns || 0) + ' ' + t('unitTurns') + '</span>',
-      '<span class="pill">' + (c.steps || 0) + ' ' + t('unitSteps') + '</span>',
-      '<span class="pill p-think">' + t('tagThinking') + ' ' + (c.thinking || 0) + '</span>',
-      '<span class="pill p-cmd">' + t('tagCommand') + ' ' + (c.tools || 0) + '</span>',
-      '<span class="pill p-reply">' + t('tagReply') + ' ' + (c.replies || 0) + '</span>',
-      c.internal ? '<span class="pill p-internal">' + t('tagInternal') + ' ' + c.internal + '</span>' : '',
-    ].join('');
+    const durMs = s.updatedAt && s.startedAt && s.updatedAt > s.startedAt ? s.updatedAt - s.startedAt : 0;
+    const parts = ['<span class="pill">' + esc(t('cardTurns', { n: c.turns || 0 })) + '</span>'];
+    if (typeof c.filesChanged === 'number') {
+      parts.push('<span class="pill' + (c.filesChanged ? ' p-file' : '') + '">' + esc(c.filesChanged ? t('cardFiles', { n: c.filesChanged }) : t('cardFilesNone')) + '</span>');
+    }
+    if (typeof c.failed === 'number') {
+      parts.push('<span class="pill' + (c.failed ? ' p-fail' : ' p-ok') + '">' + esc(c.failed ? t('cardFailed', { n: c.failed }) : t('cardNoFail')) + '</span>');
+    }
+    if (c.internal) parts.push('<span class="pill p-internal">' + esc(t('cardInternal', { n: c.internal })) + '</span>');
+    const metaTitle = [s.agent || agentName(s.source), s.model, s.cwd].filter(Boolean).join(' · ');
     return (
-      '<article class="s-card" data-id="' + esc(s.id) + '" tabindex="0">' +
+      '<article class="s-card" data-id="' + esc(s.id) + '" tabindex="0" title="' + esc(metaTitle) + '">' +
       '<div class="sc-top"><h3 class="sc-title">' + esc(s.title || '未命名会话') + '</h3>' + live + '</div>' +
       '<div class="sc-meta"><b>' + esc(s.agent || agentName(s.source)) + '</b>' +
       (s.model ? ' · ' + esc(s.model) : '') +
-      (s.cwd ? ' · ' + esc(shortenPath(s.cwd, 52)) : '') + '</div>' +
-      '<div class="sc-foot">' + parts + '<span class="sc-date">' + esc(fmtDateDot(s.updatedAt) + ' ' + fmtHM(s.updatedAt)) + '</span></div>' +
+      (durMs ? ' · ' + esc(t('cardDuration', { d: fmtDurPlain(durMs) })) : '') + '</div>' +
+      '<div class="sc-foot">' + parts.join('') + '<span class="sc-date">' + esc(fmtDateDot(s.updatedAt) + ' ' + fmtHM(s.updatedAt)) + '</span></div>' +
       '</article>'
     );
   }
@@ -1129,7 +1342,15 @@
 
   function homeEmptyHtml() {
     const cur = state.agentFilter !== 'all' ? agentList().find((a) => a.id === state.agentFilter) : null;
-    return '<div class="empty">' + (cur ? t('homeEmptyAgent') : t('homeEmpty')) + '</div>';
+    if (cur) return '<div class="empty">' + esc(t('homeEmptyAgent')) + '</div>';
+    return (
+      '<div class="empty onboarding">' +
+      '<h3>' + esc(t('homeEmptyTitle')) + '</h3>' +
+      '<ol class="empty-steps"><li>' + esc(t('homeEmptyStep1')) + '</li><li>' + esc(t('homeEmptyStep2')) + '</li></ol>' +
+      '<p class="empty-hint">' + esc(t('homeEmptyHint')) + '</p>' +
+      '<button class="btn primary empty-cta" id="btn-demo-empty">' + esc(t('homeEmptyDemo')) + '</button>' +
+      '</div>'
+    );
   }
 
   function renderHome() {
@@ -1150,6 +1371,7 @@
       '        <input id="home-search" type="search" placeholder="' + esc(t('homeSearchPh')) + '" value="' + esc(state.homeQuery) + '" autocomplete="off" spellcheck="false">' +
       '      </div>' +
       '      <button class="btn" id="btn-home-refresh">' + t('homeRefresh') + '</button>' +
+      '      <button class="btn ghost" id="btn-demo" title="' + esc(t('demoBtnTitle')) + '">' + esc(t('demoBtn')) + '</button>' +
       '    </div>' +
       '  </section>' +
       '  <div class="layout home-layout">' +
@@ -1180,6 +1402,22 @@
       state.sessions = [];
     }
     if (state.view === 'home') renderHome();
+  }
+
+  async function openDemo() {
+    if (OFFLINE) return;
+    try {
+      const res = await fetch('/api/demo/sessions', { cache: 'no-store' });
+      const j = await res.json();
+      const first = j && j.sessions && j.sessions[0];
+      if (!first) {
+        toast(t('demoUnavailable'));
+        return;
+      }
+      location.hash = '#/s/' + encodeURIComponent(first.id);
+    } catch (e) {
+      toast(t('demoUnavailable'));
+    }
   }
 
   // ============================================================
@@ -1397,6 +1635,78 @@
     );
   }
 
+  function digestHtml() {
+    const d = state.model && state.model.digest;
+    if (!d) return '';
+    const running = !OFFLINE && d.endedAt && Date.now() - d.endedAt < 90000;
+    const errN = d.failures.length;
+    const level = running ? 'running' : !d.lastReply ? 'noreply' : errN ? 'warn' : 'ok';
+    const outcome =
+      level === 'running' ? t('dgOutcomeRunning') :
+      level === 'noreply' ? t('dgOutcomeNoReply') :
+      level === 'warn' ? t('dgOutcomeWarn', { n: errN }) : t('dgOutcomeOk');
+    const meta = t('dgMeta', {
+      turns: d.turns,
+      dur: fmtDurPlain(d.durationMs),
+      internal: d.internal ? t('dgMetaInternal', { n: d.internal }) : '',
+    });
+    const facts =
+      '<div class="dg-facts">' +
+      '<div class="dg-fact"><b>' + d.turns + '<small>' + esc(t('dgFactTurnsUnit')) + '</small></b><span>' + esc(t('dgFactTurns')) + '</span></div>' +
+      '<div class="dg-fact' + (d.files.length ? ' is-blue' : '') + '"><b>' + d.files.length + '<small>' + esc(t('dgFactFilesUnit')) + '</small></b><span>' + esc(t('dgFactFiles')) + '</span></div>' +
+      '<div class="dg-fact"><b>' + fmtNum(d.toolCalls) + '<small>' + esc(t('dgFactCmdUnit')) + '</small></b><span>' + esc(t('dgFactCmd')) + ' · ' + esc(t('dgFactCmdSub', { n: fmtNum(d.commands) })) + '</span></div>' +
+      '<div class="dg-fact' + (errN ? ' is-fail' : ' is-ok') + '"><b>' + errN + '<small>' + esc(t('dgFactErrorsUnit')) + '</small></b><span>' + esc(t('dgFactErrors')) + (errN ? '' : ' · ' + esc(t('dgFactErrorsNone'))) + '</span></div>' +
+      '</div>';
+    const finalHtml = d.lastReply
+      ? '<p class="dg-final-text">' + esc(d.lastReplyText || oneL(d.lastReply.step.text, 180)) + '</p>' +
+        '<button class="mini-link" data-jump="' + esc(d.lastReply.key) + '">' + esc(t('dgFinalBtn')) + ' · ' + esc(d.lastReply.key) + ' →</button>'
+      : '<p class="dg-empty">' + esc(t('dgFinalEmpty')) + '</p>';
+    const filesHtml = d.files.length
+      ? '<div class="dg-list">' +
+        d.files.slice(0, 4).map((f) => {
+          const op = f.w && !f.e ? t('dgOpW') : t('dgOpE');
+          return (
+            '<button class="dg-item" data-jump="' + esc(f.lastKey) + '" title="' + esc(f.path) + '">' +
+            '<span class="dg-op">' + esc(op) + '</span>' +
+            '<span class="dg-item-main"><b>' + esc(shortenPath(f.path, 44)) + '</b><i>' + esc(t('dgFileCount', { n: f.count })) + '</i></span>' +
+            '<span class="dg-item-key">' + esc(f.lastKey) + '</span></button>'
+          );
+        }).join('') +
+        '</div>' +
+        (d.files.length > 4 ? '<p class="dg-more">' + esc(t('dgFilesMore', { n: d.files.length - 4 })) + '</p>' : '')
+      : '<p class="dg-empty">' + esc(t('dgFilesEmpty')) + '</p>';
+    const errsHtml = errN
+      ? '<div class="dg-list">' +
+        d.failures.slice(0, 3).map((e) =>
+          '<button class="dg-item" data-jump="' + esc(e.key) + '">' +
+          '<span class="dg-op dg-op-err">!</span>' +
+          '<span class="dg-item-main"><b>' + esc(e.key + ' · ' + summaryOf(e)) + '</b><i>' + esc(tagLabelOf(e)) + '</i></span></button>'
+        ).join('') +
+        '</div>' +
+        (errN > 3 ? '<button class="mini-link dg-more-link" data-digest-cat="failed">' + esc(t('dgErrorsMore', { n: errN })) + '</button>' : '')
+      : '<p class="dg-empty dg-empty-ok">' + esc(t('dgErrorsEmpty')) + '</p>';
+    const keyLabel = state.keyOnly ? t('dgKeyOn') : t('dgKeyBtn', { n: d.keyKeys.size });
+    return (
+      '<section class="digest" id="digest" aria-label="' + esc(t('dgKicker')) + '">' +
+      '<div class="dg-head"><span class="dg-kicker">' + esc(t('dgKicker')) + '</span><h2 class="dg-title">' + esc(t('dgTitle')) + '</h2></div>' +
+      '<div class="dg-outcome ' + level + '"><span class="dg-dot"></span><span>' + esc(outcome) + '</span></div>' +
+      '<div class="dg-meta">' + esc(meta) + '</div>' +
+      facts +
+      '<div class="dg-grid">' +
+      '<div class="dg-panel dg-panel-final"><div class="dg-cap">' + esc(running ? t('dgFinalCapRunning') : t('dgFinalCap')) + '</div>' + finalHtml + '</div>' +
+      '<div class="dg-panel"><div class="dg-cap">' + esc(t('dgFilesCap')) + '</div>' + filesHtml + '</div>' +
+      '<div class="dg-panel"><div class="dg-cap">' + esc(t('dgErrorsCap')) + '</div>' + errsHtml + '</div>' +
+      '</div>' +
+      '<div class="dg-actions">' +
+      (OFFLINE ? '' : '<button class="btn primary" id="btn-digest-html" title="' + esc(t('exportHtmlTitle')) + '">' + SVG.dl + esc(t('dgExport')) + '</button>') +
+      '<button class="btn" id="btn-digest-copy">' + esc(t('dgCopyLink')) + '</button>' +
+      '<button class="btn' + (state.keyOnly ? ' active-filter' : '') + '" id="btn-digest-key">' + esc(keyLabel) + '</button>' +
+      (OFFLINE ? '' : '<span class="dg-export-sub">' + esc(t('dgExportSub')) + '</span>') +
+      '</div>' +
+      '</section>'
+    );
+  }
+
   function railHtml() {
     const m = state.model;
     const allActive = state.viewMode === 'list' && state.scope === 'all';
@@ -1454,6 +1764,45 @@
   function expandAllLabel() {
     return allVisibleExpanded() ? t('collapseAll') : t('expandAll');
   }
+  function keyOnlyLabelHtml() {
+    const n = state.model && state.model.digest ? state.model.digest.keyKeys.size : 0;
+    return state.keyOnly ? esc(t('dgKeyChipOn')) : esc(t('dgKeyChip')) + ' <span class="btn-count">' + n + '</span>';
+  }
+  function syncKeyOnlyButtons() {
+    const n = state.model && state.model.digest ? state.model.digest.keyKeys.size : 0;
+    const kb = document.getElementById('btn-key-only');
+    if (kb) {
+      kb.classList.toggle('active-filter', state.keyOnly);
+      kb.setAttribute('aria-pressed', String(state.keyOnly));
+      kb.innerHTML = keyOnlyLabelHtml();
+    }
+    const db = document.getElementById('btn-digest-key');
+    if (db) {
+      db.classList.toggle('active-filter', state.keyOnly);
+      db.textContent = state.keyOnly ? t('dgKeyOn') : t('dgKeyBtn', { n });
+    }
+  }
+  function toggleKeyOnly() {
+    state.keyOnly = !state.keyOnly;
+    state.limit = 400;
+    syncKeyOnlyButtons();
+    renderListArea();
+    if (state.keyOnly) {
+      const list = document.getElementById('list');
+      if (list) requestAnimationFrame(() => list.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+  }
+  function showDigestCategory(cat) {
+    state.cat = cat;
+    state.keyOnly = false;
+    state.limit = 400;
+    state.viewMode = 'list';
+    renderRecord();
+    requestAnimationFrame(() => {
+      const list = document.getElementById('list');
+      if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
 
   function listAreaHtml() {
     const v = computeView();
@@ -1462,6 +1811,7 @@
       '<div class="searchbox"><span class="sb-ico">' + SVG.search + '</span>' +
       '<input id="search" type="search" placeholder="' + esc(t('searchPh')) + '" value="' + esc(state.q) + '" autocomplete="off" spellcheck="false">' +
       '<kbd>/</kbd></div>' +
+      '<button class="btn' + (state.keyOnly ? ' active-filter' : '') + '" id="btn-key-only" aria-pressed="' + state.keyOnly + '">' + keyOnlyLabelHtml() + '</button>' +
       '<button class="btn" id="btn-expand-all">' + expandAllLabel() + '</button>' +
       '</div>' +
       '<div class="chips-row" id="chips-row">' + chipsHtmlInner(v) + '</div>' +
@@ -1835,6 +2185,7 @@
       topbarHtml('record') +
       '<main class="record">' +
       heroHtml() +
+      digestHtml() +
       noticeHtml() +
       '<div class="layout">' +
       railHtml() +
@@ -1853,6 +2204,7 @@
     if (chips) chips.innerHTML = chipsHtmlInner(v);
     if (list) list.innerHTML = listHtml();
     if (btn) btn.textContent = expandAllLabel();
+    syncKeyOnlyButtons();
   }
 
   function applyZoom() {
@@ -1940,6 +2292,7 @@
     state.viewMode = 'list';
     state.scope = 'all';
     state.phaseScope = null;
+    state.keyOnly = false;
     state.cat = 'all';
     state.q = '';
     state.hideMarked = false;
@@ -2032,6 +2385,16 @@
     downloadText(JSON.stringify(state.trace, null, 2), fileStem() + '.json', 'application/json;charset=utf-8');
     toast('JSON · ' + fileStem() + '.json');
   }
+  function exportHtml() {
+    if (OFFLINE || !state.trace) return;
+    toast(t('exportHtmlToast'));
+    const a = document.createElement('a');
+    a.href = '/api/export/' + encodeURIComponent(state.trace.session.id);
+    a.download = '';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
   function exportMd() {
     downloadText(buildMarkdown(), fileStem() + '.md', 'text/markdown;charset=utf-8');
     toast('Markdown · ' + fileStem() + '.md');
@@ -2058,12 +2421,14 @@
         return (
           '<section><h4>这是什么</h4><p>把一次 Agent 会话的记录按发生顺序摊平成一条一条：用户提问、思考、命令、文件操作、工具、图片与回复。每一条都能展开看原文，像核对执行记录一样逐条过。</p></section>' +
           '<section><h4>怎么读</h4><ul>' +
+          '<li><b>先看摘要</b>：页面顶部的「30 秒看懂」先给结论、AI 最后答复、改过的文件和出错的地方；点「只看重点」能把几百条记录收成几条关键节点，随时可切回全部。</li>' +
           '<li><b>点任意一行</b>展开 / 收起原文；同一行的箭头同效。</li>' +
           '<li><b>点行首的眼睛</b>标记该条；打开顶栏「隐藏已标记」后，被标记的条目不显示（分享前藏敏感内容用）。</li>' +
           '<li><b>左侧「记录目录」</b>按你的真实提问分轮；Agent 内部触发的后台任务通知 / 上下文摘要会缩进挂在所属轮次下面（如「内部 1 · 后台任务通知」），不算新的一轮，点它可以单独查看这一段。「技术对照」（工具次数 / 耗时）与「文件与校验值」也在下面。</li>' +
           '<li><b>搜索框</b>过滤对话、命令、输出；分类小标签可按 对话 / 思考 / 命令 / 文件 / 工具 / 图片 / 出错 过滤。</li>' +
           '<li><b>右上缩略图</b>点开是大图预览：滚轮缩放、拖拽、保存 PNG；记录里的图片也支持同样预览。</li>' +
           '<li>顶栏 <b>A− / A+</b> 可整体放大或缩小文字；<b>说明语言</b>切换中文 / English（只影响界面说明）。展开英文的思考 / 回复 / 输出后，点正文上方的 <b>EN / 中文</b>（旁边写着「思考过程 · 译文」「执行输出 · 译文」）就只翻译这一条，随时点 EN 切回原文。</li>' +
+          '<li><b>发给别人</b>：点「导出网页」会下载一个单独的 HTML 文件，对方双击就能离线看（不含图片）；「复制本页链接」适合同一台电脑。第一次用可以在首页点「看示例」，打开内置的合成示例对话（不含你的真实数据）。</li>' +
           '</ul></section>' +
           '<section><h4>快捷键</h4><p><kbd>/</kbd> 聚焦搜索　<kbd>Esc</kbd> 关闭预览 / 弹窗</p></section>' +
           '<section><h4>数据与隐私</h4><p>只读本机会话文件，只监听 127.0.0.1。默认不发起外部请求；只有你点某一条的「译文」按钮时，才把这一条的文本发给翻译源（默认 Google 翻译，可用 <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> 换成本机 LLM；译文缓存在本机 <code>~/.think-replay/</code>）。「导出 JSON」「导出 Markdown」「原始文件包」始终使用原文。</p></section>'
@@ -2072,12 +2437,14 @@
       return (
         '<section><h4>What is this</h4><p>Flattens one agent session into an ordered list of entries — user prompt, thinking, commands, file operations, tools, images and replies. Every entry expands to its original text, so you can audit the run line by line.</p></section>' +
         '<section><h4>How to read</h4><ul>' +
+        '<li><b>Start with the gist</b>: the “30-second read” at the top shows the outcome, the AI’s final reply, changed files and errors. Click “Key moments” to fold hundreds of entries down to a few highlights, and switch back to all at any time.</li>' +
         '<li><b>Click any row</b> to expand / collapse the original text.</li>' +
         '<li><b>Click the eye</b> to flag an entry; with “Hide flagged” on, flagged entries are hidden (handy before sharing).</li>' +
         '<li><b>Left rail</b> lists your real prompts as turns. Internal loop events (background-task notices, context summaries) are nested under the turn they belong to — labelled “Internal 1 · …” — and are not counted as new turns; click one to view just that phase. The technical view and files live below.</li>' +
         '<li><b>Search</b> filters dialogue, commands and output; chips filter by type.</li>' +
         '<li><b>The thumbnail</b> opens a zoomable preview (wheel, drag, save PNG); images in the record preview the same way.</li>' +
         '<li><b>A− / A+</b> scale the whole page; <b>UI language</b> switches Chinese / English for interface text only. For Chinese thinking / replies / output, expand an entry and click the <b>中文 / EN</b> toggle (labelled “Thinking · Translation”, “Output · Translation”) — it translates just that entry, and one click switches back to the original.</li>' +
+        '<li><b>Share</b>: click “Share page” to download one HTML file a colleague can open offline (images not embedded); “Copy page link” works on the same machine. First time here? Click “Try demo” on the home page for a built-in synthetic sample (no real data).</li>' +
         '</ul></section>' +
         '<section><h4>Shortcuts</h4><p><kbd>/</kbd> focus search　<kbd>Esc</kbd> close preview / dialog</p></section>' +
         '<section><h4>Privacy</h4><p>Reads local session files only and listens on 127.0.0.1 only. No external request is made unless you click the translation toggle on a specific entry: then only that entry’s text is sent to the translator (Google Translate by default; set <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> to use your own local LLM). Translations are cached under <code>~/.think-replay/</code>. Export JSON / Markdown / raw bundle always use the original text.</p></section>'
@@ -2091,7 +2458,7 @@
       return (
         '<section><h4>来源</h4><p>会话 ' + idLine + ' · ' + esc(agentName(s.source)) + ' · 模型 ' + esc(s.model || '—') + '<br>本地记录文件：' + pathLine + '</p></section>' +
         '<section><h4>记录映射</h4><ul>' +
-        '<li><code>message / user</code> → 用户（<code>&lt;user_query&gt;</code> 为提问，<code>&lt;system-reminder&gt;</code> 折叠为系统注入）</li>' +
+        '<li><code>message / user</code> → 用户（<code>&lt;user_query&gt;</code> 为提问，<code>&lt;system-reminder&gt;</code> 折叠为系统注入）；若内容是 <code>&lt;task-notification&gt;</code> 或 <code>&lt;cb_summary&gt;</code> → 内部（不算新一轮）</li>' +
         '<li><code>reasoning</code> → 思考</li>' +
         '<li><code>function_call</code> → 命令 / 文件 / 工具（按工具名与参数归类）</li>' +
         '<li><code>function_call_result</code> → 执行输出（按 callId 配回上一条调用）</li>' +
@@ -2099,7 +2466,7 @@
         '</ul></section>' +
         '<section><h4>已知缺项</h4><ul>' +
         '<li>没有录屏、鼠标轨迹与界面截图（本工具只读记录文本）。</li>' +
-        '<li>系统注入只保留 400 字预览并默认折叠，完整原文请看「原始文件」。</li>' +
+        '<li>系统注入只保留 400 字预览并默认折叠，完整原文请看「原始文件包」。</li>' +
         '<li>记录原文不改写、不补写；条目里的译文是按需生成的自动翻译（可随时切回原文），不是记录本身。</li>' +
         '<li>图片仅在路径出现在工具参数里、且本机文件仍存在时才能预览；离线导出文件不内嵌媒体。</li>' +
         '<li>每条耗时由相邻记录的时间戳差估算。</li>' +
@@ -2108,7 +2475,7 @@
     }
     return (
       '<section><h4>Source</h4><p>Session ' + idLine + ' · ' + esc(agentName(s.source)) + ' · model ' + esc(s.model || '—') + '<br>Local file: ' + pathLine + '</p></section>' +
-      '<section><h4>Mapping</h4><ul><li><code>message / user</code> → user</li><li><code>reasoning</code> → thinking</li><li><code>function_call</code> → command / file / tool</li><li><code>function_call_result</code> → output</li><li><code>message / assistant</code> → reply</li></ul></section>' +
+      '<section><h4>Mapping</h4><ul><li><code>message / user</code> → user; <code>&lt;task-notification&gt;</code> / <code>&lt;cb_summary&gt;</code> → internal (not a new turn)</li><li><code>reasoning</code> → thinking</li><li><code>function_call</code> → command / file / tool</li><li><code>function_call_result</code> → output</li><li><code>message / assistant</code> → reply</li></ul></section>' +
       '<section><h4>Known gaps</h4><ul>' +
       '<li>No screen recording or mouse trace — text records only.</li>' +
       '<li>System context keeps a 400-character preview and is folded by default; use “Raw file” for the original.</li>' +
@@ -2269,6 +2636,7 @@
     state.hideMarked = false;
     state.marked = new Set();
     state.expanded = new Set();
+    state.keyOnly = false;
     state.trOn = new Set();
     state.trCache = new Map();
     state.limit = 400;
@@ -2376,14 +2744,23 @@
       }
       if (hit('#btn-font-up')) return bumpFont(15);
       if (hit('#btn-font-down')) return bumpFont(-15);
+      if (hit('#btn-export-html') || hit('#btn-digest-html')) return exportHtml();
       if (hit('#btn-export-json')) return exportJson();
       if (hit('#btn-raw')) return rawDownload();
+      if (hit('#btn-digest-copy')) return copyText(location.href, 'linkCopied');
+      if (hit('#btn-digest-key') || hit('#btn-key-only')) return toggleKeyOnly();
+      const dgCat = hit('[data-digest-cat]');
+      if (dgCat) return showDigestCategory(dgCat.dataset.digestCat);
       if (hit('#btn-help')) return openInfo('help');
       if (hit('#btn-source')) return openInfo('source');
 
       // 首页
       if (hit('#btn-home-refresh')) {
         loadHome();
+        return;
+      }
+      if (hit('#btn-demo') || hit('#btn-demo-empty')) {
+        openDemo();
         return;
       }
       const ag = hit('[data-agent]');
