@@ -2,12 +2,15 @@
 // 只监听 127.0.0.1，不向外部发任何请求，数据不出本机。
 
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listAdapters, adapterAvailable } from '../adapters/index.mjs';
 import { buildTrace } from '../core/build.mjs';
 import { renderOfflineHtml } from './export.mjs';
+import { redactTrace } from '../core/redact.mjs';
+import { getAdapter } from '../adapters/index.mjs';
 import { translateText, translatorInfo } from '../translate/translate.mjs';
 
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -196,14 +199,19 @@ function publicSession(meta, agentName) {
     model: meta.model || '',
     cwd: meta.cwd || '',
     startedAt: meta.startedAt || 0,
-    updatedAt: meta.updatedAt || 0,
+    updatedAt: meta.updatedAt || meta.endedAt || 0,
     counts: meta.counts || { turns: 0, steps: 0, thinking: 0, tools: 0, replies: 0, filesChanged: 0, failed: 0 },
     running: Date.now() - (meta.updatedAt || 0) < RUNNING_WINDOW_MS,
+    previewFirst: meta.previewFirst || '',
+    previewLast: meta.previewLast || '',
+    searchText: meta.searchText || '',
+    imported: !!meta.imported,
   };
 }
 
 export function createServer() {
   const traceCache = new Map(); // id -> { key, trace }
+  const importedSessions = new Map(); // 拖入的 .jsonl：id -> { meta, trace, text }（仅内存，不写用户目录）
 
   function collectSessions(includeHidden = false) {
     const out = [];
@@ -223,6 +231,9 @@ export function createServer() {
   }
 
   function findSession(id) {
+    if (importedSessions.has(id)) {
+      return { adapter: getAdapter('workbuddy') || listAdapters()[0], meta: importedSessions.get(id).meta, imported: true };
+    }
     const sourceId = String(id).split(':')[0];
     for (const item of collectSessions(true)) {
       if (item.meta.id === id && item.adapter.id === sourceId) return item;
@@ -231,6 +242,7 @@ export function createServer() {
   }
 
   function getTrace(id) {
+    if (importedSessions.has(id)) return importedSessions.get(id).trace;
     const found = findSession(id);
     if (!found) return null;
     const { adapter, meta } = found;
@@ -332,13 +344,90 @@ export function createServer() {
     } catch (err) {
       const status = (err && err.status) || 502;
       if (status >= 500) console.error('[think-replay] translate error:', (err && err.message) || err);
-      return sendJson(res, status, { ok: false, error: 'translate_failed', message: String((err && err.message) || err) });
+      return sendJson(res, status, {
+        ok: false,
+        error: 'translate_failed',
+        message: String((err && err.message) || err),
+        attempts: (err && err.attempts) || [],
+      });
+    }
+  }
+
+  function importCwdOf(text) {
+    for (const ln of String(text).split(/\r?\n/).slice(0, 40)) {
+      try { const d = JSON.parse(ln); if (d && typeof d.cwd === 'string' && d.cwd) return d.cwd; } catch {}
+    }
+    return '';
+  }
+  function importModelOf(text) {
+    for (const ln of String(text).split(/\r?\n/).slice(0, 120)) {
+      try {
+        const d = JSON.parse(ln);
+        const pd = d && d.providerData;
+        const m = pd && (pd.requestModelName || pd.model || pd.requestModelId);
+        if (typeof m === 'string' && m) return m;
+      } catch {}
+    }
+    return '';
+  }
+
+  async function handleImport(req, res) {
+    try {
+      const body = await readJsonBody(req, 64 * 1024 * 1024);
+      const text = body && typeof body.text === 'string' ? body.text : '';
+      if (!text.trim()) return sendJson(res, 400, { ok: false, error: 'empty_file', message: '文件是空的' });
+      const adapter = getAdapter('workbuddy');
+      if (!adapter || typeof adapter.parseText !== 'function') {
+        return sendJson(res, 500, { ok: false, error: 'no_parser', message: '解析器未就绪' });
+      }
+      const events = adapter.parseText(text) || [];
+      const meaningful = events.filter((e) => e.kind === 'user' || e.kind === 'thinking' || e.kind === 'assistant_text' || e.kind === 'tool_call').length;
+      if (meaningful < 1) {
+        return sendJson(res, 400, { ok: false, error: 'unsupported_format', message: '没认出这是 WorkBuddy / WorkBuddy AI 的会话记录（.jsonl）' });
+      }
+      const cleanName = String(body.name || '导入的对话').replace(/[\/\\]/g, '_').replace(/\.jsonl$/i, '').slice(0, 80) || '导入的对话';
+      const id = 'import:' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+      const trace = buildTrace({
+        session: { id, source: 'import', title: cleanName, cwd: importCwdOf(text), model: importModelOf(text) },
+        events,
+        source: 'import',
+      });
+      const turns = trace.turns || [];
+      const users = turns.filter((t) => t.user).map((t) => t.user.text || '');
+      const replies = turns.flatMap((t) => (t.steps || []).filter((s) => s.kind === 'reply').map((s) => s.text || ''));
+      const meta = Object.assign({}, trace.session, {
+        id,
+        source: 'import',
+        title: cleanName,
+        imported: true,
+        file: null,
+        previewFirst: users.length ? users[0].replace(/\s+/g, ' ').trim().slice(0, 90) : '',
+        previewLast: replies.length ? replies[replies.length - 1].replace(/\s+/g, ' ').replace(/[#*_`>|]+/g, ' ').trim().slice(0, 110) : '',
+        searchText: (users.join(' ').slice(0, 3800) + ' ' + (replies[replies.length - 1] || '').slice(0, 600)).slice(0, 4600),
+      });
+      meta.startedAt = meta.startedAt || trace.session.startedAt || Date.now();
+      meta.updatedAt = trace.session.endedAt || meta.updatedAt || meta.startedAt;
+      meta.durationMs = trace.session.durationMs || Math.max(0, meta.updatedAt - meta.startedAt);
+      meta.counts = Object.assign({}, meta.counts || trace.session.counts);
+      trace.session = meta;
+      importedSessions.set(id, { meta, trace, text });
+      while (importedSessions.size > 10) importedSessions.delete(importedSessions.keys().next().value);
+      return sendJson(res, 200, { ok: true, id });
+    } catch (err) {
+      const status = (err && err.status) || 500;
+      return sendJson(res, status, { ok: false, error: 'import_failed', message: String((err && err.message) || err) });
     }
   }
 
   function handle(req, res) {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
     const pathname = url.pathname;
+
+    if (pathname === '/api/import') {
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' });
+      handleImport(req, res);
+      return;
+    }
 
     if (pathname === '/api/translate') {
       // 内容译文：按需翻译单条文本（POST { text, to }）
@@ -384,8 +473,9 @@ export function createServer() {
     }
 
     if (pathname === '/api/sessions') {
+      const imported = Array.from(importedSessions.values()).map((up) => publicSession(up.meta, '导入的日志'));
       const items = collectSessions().map(({ adapter, meta }) => publicSession(meta, adapter.name || adapter.id));
-      return sendJson(res, 200, { sessions: items, generatedAt: Date.now() });
+      return sendJson(res, 200, { sessions: imported.concat(items), generatedAt: Date.now() });
     }
 
     if (pathname === '/api/demo/sessions') {
@@ -419,11 +509,12 @@ export function createServer() {
       const id = decodeURIComponent(pathname.slice('/api/bundle/'.length));
       const found = findSession(id);
       if (!found) return sendJson(res, 404, { error: 'session_not_found' });
+      const upImp = importedSessions.get(id);
       const file = sessionFile(found.adapter, found.meta);
       const trace = getTrace(id);
       const entries = [];
       try {
-        entries.push({ name: 'session.jsonl', data: fs.readFileSync(file) });
+        entries.push({ name: 'session.jsonl', data: upImp ? Buffer.from(upImp.text, 'utf8') : fs.readFileSync(file) });
       } catch {
         return sendJson(res, 404, { error: 'source_unavailable' });
       }
@@ -462,14 +553,15 @@ export function createServer() {
       const id = decodeURIComponent(pathname.slice('/api/raw/'.length));
       const found = findSession(id);
       if (!found) return sendJson(res, 404, { error: 'session_not_found' });
+      const upImp = importedSessions.get(id);
       const file = sessionFile(found.adapter, found.meta);
       let data;
       try {
-        data = fs.readFileSync(file);
+        data = upImp ? Buffer.from(upImp.text, 'utf8') : fs.readFileSync(file);
       } catch {
         return sendJson(res, 404, { error: 'source_unavailable' });
       }
-      const base = path.basename(file).replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
+      const base = upImp ? 'session.jsonl' : path.basename(file).replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
       res.writeHead(200, {
         'Content-Type': 'application/x-ndjson; charset=utf-8',
         'Content-Disposition': `attachment; filename="${base}"`,
@@ -510,24 +602,47 @@ export function createServer() {
       return res.end(buf);
     }
 
+    if (pathname.startsWith('/api/export-json/')) {
+      const id = decodeURIComponent(pathname.slice('/api/export-json/'.length));
+      const trace = getTrace(id);
+      if (!trace) return sendJson(res, 404, { error: 'session_not_found' });
+      const noRedact = url.searchParams.get('raw') === '1';
+      const { trace: safeTrace, count } = noRedact ? { trace, count: 0 } : redactTrace(trace);
+      const body = Buffer.from(JSON.stringify(safeTrace, null, 2), 'utf8');
+      const short = String(trace.session.id || 'trace').split(':').pop().replace(/[^a-zA-Z0-9_-]+/g, '-').slice(-12);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="think-replay-${short}.json"`,
+        'Content-Length': body.length,
+        'X-Redacted-Count': String(count),
+        'Cache-Control': 'no-store',
+      });
+      return res.end(body);
+    }
+
     if (pathname.startsWith('/api/export/')) {
       const id = decodeURIComponent(pathname.slice('/api/export/'.length));
       const trace = getTrace(id);
       if (!trace) return sendJson(res, 404, { error: 'session_not_found' });
+      const noRedact = url.searchParams.get('raw') === '1';
+      const { trace: safeTrace, count } = noRedact ? { trace, count: 0 } : redactTrace(trace);
       let html;
       try {
-        html = renderOfflineHtml(trace);
+        html = renderOfflineHtml(safeTrace);
       } catch (err) {
         return sendJson(res, 500, { error: String(err.message || err) });
       }
       const short = String(trace.session.id || 'trace').split(':').pop().replace(/[^a-zA-Z0-9_-]+/g, '-').slice(-12);
       const filename = `think-replay-${short}.html`;
+      const buf = Buffer.from(html, 'utf8');
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Disposition': `attachment; filename="${filename}"`,
+        'Content-Length': buf.length,
+        'X-Redacted-Count': String(count),
         'Cache-Control': 'no-store',
       });
-      return res.end(html);
+      return res.end(buf);
     }
 
     if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not_found' });

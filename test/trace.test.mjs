@@ -256,3 +256,105 @@ test('workbuddy.scanMeta: 首页卡片用的改动文件数与失败次数', () 
   assert.equal(m.counts.filesChanged, 1); // Edit src/login.js；Read 不算改动
   assert.equal(m.counts.failed, 0);
 });
+
+// ---------- 导出打码：防误把 token 发给同事 ----------
+const rd = await import('../src/core/redact.mjs');
+
+test('redact: 常见密钥打码且不误伤代码变量、不重复计数', () => {
+  const r1 = rd.redactSecrets('Token 是 ghp_1234567890abcdefghijklmnopqrstuv 请勿外传');
+  assert.equal(r1.count, 1);
+  assert.ok(!r1.text.includes('ghp_') && r1.text.includes('***REDACTED***'));
+  assert.equal(rd.redactSecrets('export GITHUB_TOKEN=ghp_1234567890abcdefghijklmnopqrstuv').count, 1);
+  const r2 = rd.redactSecrets('const token = getToken(); let password = input; "api_key": "abcdef1234567890"');
+  assert.equal(r2.count, 1);
+  assert.ok(r2.text.includes('getToken()') && r2.text.includes('input'));
+  assert.ok(r2.text.includes('"api_key": "***REDACTED***"'));
+  assert.equal(rd.redactSecrets('Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJVadQssw5c').count >= 1, true);
+});
+
+test('redactTrace: 深拷贝打码不改原 Trace', () => {
+  const tr = { session: { title: 'a' }, turns: [{ user: { text: 'token ghp_1234567890abcdefghijklmnopqrstuv' }, steps: [{ tool: { args: { command: 'curl -H "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456"' } } }] }] };
+  const { trace: safe, count } = rd.redactTrace(tr);
+  assert.equal(count, 2);
+  assert.ok(JSON.stringify(safe).includes('***REDACTED***'));
+  assert.ok(JSON.stringify(tr).includes('ghp_1234567890'));
+});
+
+// ---------- 翻译多源链路：Edge 优先、失败自动降级 Google、并发去重、显式单源不偷换 ----------
+test('translate: Edge 优先（批量+代码保护），失败自动降级 Google，并发去重', async () => {
+  const savedFetch = globalThis.fetch;
+  const savedProv = process.env.THINK_REPLAY_TRANSLATE_PROVIDER;
+  const savedProxy = process.env.THINK_REPLAY_TRANSLATE_PROXY;
+  const savedCache = process.env.THINK_REPLAY_TRANSLATE_CACHE;
+  const savedLlm = process.env.THINK_REPLAY_LLM_BASE_URL;
+  process.env.THINK_REPLAY_TRANSLATE_PROVIDER = 'auto';
+  process.env.THINK_REPLAY_TRANSLATE_PROXY = 'off';
+  process.env.THINK_REPLAY_TRANSLATE_CACHE = 'off';
+  delete process.env.THINK_REPLAY_LLM_BASE_URL;
+
+  const calls = [];
+  let edgeShouldFail = false;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    calls.push(u);
+    if (u.includes('edge.microsoft.com')) {
+      if (edgeShouldFail) return { ok: false, status: 429, text: async () => 'Too Many Requests' };
+      const arr = JSON.parse(init.body);
+      assert.ok(Array.isArray(arr));
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify(arr.map((txt) => ({ translations: [{ text: txt.replace('user', '用户').replace('wants', '想要') }] }))),
+      };
+    }
+    if (u.includes('translate.googleapis.com')) {
+      return { ok: true, status: 200, text: async () => JSON.stringify([[['谷歌兜底译文', 'The user wants something']]]) };
+    }
+    throw new Error('unexpected url ' + u);
+  };
+
+  try {
+    tr.clearMemoryCache();
+    const text1 = 'The user wants me to inspect the repository carefully and then run the full test suite before committing anything with `npm test`.\n\n```bash\nnpm test\n```';
+    const results = await Promise.all([
+      tr.translateText({ text: text1, to: 'zh-CN' }),
+      tr.translateText({ text: text1, to: 'zh-CN' }),
+    ]);
+    assert.equal(results[0].provider, 'edge');
+    assert.equal(results[0].attempts.length, 0);
+    assert.equal(calls.filter((u) => u.includes('edge.microsoft.com')).length, 1, '并发同文本只发一次请求');
+    assert.ok(results[0].text.includes('`npm test`'), '行内代码保留');
+    assert.ok(results[0].text.includes('```bash\nnpm test\n```'), '代码块保留');
+
+    // Edge 故障 -> 自动降级 Google
+    edgeShouldFail = true;
+    const beforeGoogle = calls.filter((u) => u.includes('translate.googleapis.com')).length;
+    const r2 = await tr.translateText({ text: 'Another distinct English sentence about deploying servers safely.', to: 'zh-CN' });
+    assert.equal(r2.provider, 'google');
+    assert.equal(r2.fallbacks, 1);
+    assert.equal(r2.attempts[0].provider, 'edge');
+    assert.ok(calls.filter((u) => u.includes('translate.googleapis.com')).length > beforeGoogle);
+
+    // 两家都失败 -> 报错带各家原因
+    globalThis.fetch = async () => ({ ok: false, status: 429, text: async () => '429' });
+    await assert.rejects(
+      tr.translateText({ text: 'Yet another brand new English sentence that is definitely not cached.', to: 'zh-CN' }),
+      (e) => e.status === 502 && Array.isArray(e.attempts) && e.attempts.length === 2
+    );
+
+    // 显式 llm 未配置时直接报不可用，不偷发给外部免费接口
+    process.env.THINK_REPLAY_TRANSLATE_PROVIDER = 'llm';
+    tr.clearMemoryCache();
+    await assert.rejects(
+      tr.translateText({ text: 'Fresh sentence for privacy provider verification without external network requests.', to: 'zh-CN' }),
+      (e) => e.status === 503
+    );
+  } finally {
+    globalThis.fetch = savedFetch;
+    if (savedProv === undefined) delete process.env.THINK_REPLAY_TRANSLATE_PROVIDER; else process.env.THINK_REPLAY_TRANSLATE_PROVIDER = savedProv;
+    if (savedProxy === undefined) delete process.env.THINK_REPLAY_TRANSLATE_PROXY; else process.env.THINK_REPLAY_TRANSLATE_PROXY = savedProxy;
+    if (savedCache === undefined) delete process.env.THINK_REPLAY_TRANSLATE_CACHE; else process.env.THINK_REPLAY_TRANSLATE_CACHE = savedCache;
+    if (savedLlm === undefined) delete process.env.THINK_REPLAY_LLM_BASE_URL; else process.env.THINK_REPLAY_LLM_BASE_URL = savedLlm;
+    tr.clearMemoryCache();
+  }
+});

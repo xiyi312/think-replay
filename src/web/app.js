@@ -29,6 +29,9 @@
       trRetry: '重试',
       trSame: '原文已是中文',
       trProviderGoogle: 'Google 翻译',
+      trProviderEdge: '微软翻译',
+      trProviderLocal: '本机离线翻译',
+      trLocalDownloading: '正在准备浏览器离线模型…',
       trProviderLlm: 'LLM',
       trProviderCache: '本地缓存',
       trAutoNote: '自动翻译',
@@ -60,7 +63,7 @@
       homeEmptyAgent: '这个 Agent 还没有对话记录。',
       homeEmpty: '还没有找到对话记录。',
       homeRefresh: '刷新',
-      homeSearchPh: '按标题、工作区或模型查找…',
+      homeSearchPh: '搜标题、你问过的话、工作区…',
       demoBtn: '看示例',
       demoBtnTitle: '打开内置的合成示例对话，先体验一下（不含真实数据）',
       demoUnavailable: '没有找到内置示例数据',
@@ -74,8 +77,17 @@
       cardDuration: '用时 {d}',
       dgKicker: '30 秒看懂',
       dgTitle: '先看结论：这次对话干了什么',
-      dgOutcomeOk: '没有记录到失败的命令或工具，最后给出了答复',
+      dgOutcomeOk: '顺利完成：没有遇到失败的命令或工具，最后给出了答复',
       dgOutcomeWarn: '过程里出现过 {n} 次报错，最后仍给出了答复（可逐条点开看）',
+      dgOutcomeStuck: '有 {stuck} 处报错之后没再跑通，建议点下面看看（标记「需留意」的）',
+      dgOutcomeStuckWithRec: '有 {stuck} 处报错之后没再跑通（需留意）；另有 {rec} 次中途报错后来已跑通',
+      dgOutcomeRecovered: '中途出现过 {n} 次报错，但后面都跑通了，最后也给出了答复',
+      dgStuckBadge: '需留意',
+      dgRecBadge: '已跑通',
+      dgStuckTip: '这次失败之后，再没有成功的命令或工具执行',
+      dgFactErrorsStuckLabel: '需要留意的报错',
+      dgFactErrorsClean: '没留下未解决的报错',
+      dgRecTip: '这次失败之后，后续步骤已成功跑通',
       dgOutcomeNoReply: '对话停在半路，还没有最终答复',
       dgOutcomeRunning: 'AI 正在处理这次任务，结果还没出来',
       dgMeta: '{turns} 轮对话 · 用时 {dur}{internal}',
@@ -107,7 +119,42 @@
       dgKeyOn: '正在只看重点 · 点此看全部',
       dgCopyLink: '复制本页链接',
       dgExport: '导出网页发给同事',
-      dgExportSub: '单个 HTML 文件，离线可看，不含图片',
+      dgExportSub: '单个 HTML 文件，离线可看，不含图片，自动打码常见密钥',
+      exportRedactedToast: '已导出，并自动打码 {n} 处疑似密钥',
+      exportDoneToast: '已导出（未发现需打码的密钥）',
+      diffTitle: '改了什么（红删绿增）',
+      diffReplaceAll: '替换所有匹配处',
+      diffWriteCap: '写入的内容',
+      diffLines: '{n} 行',
+      diffPreviewCap: '内容较长，先预览前 {n} 行，完整内容见下方记录字段',
+      diffSkip: '… 中间 {n} 行相同，已折叠 …',
+      rawArgsToggle: '查看原始参数 JSON',
+      filesChangedCap: '改过的文件（{n}）',
+      filesReadCap: '只读过的文件（{n}）',
+      filesOpsJump: '跳到这次改动',
+      fhChangedCol: '改动记录',
+      homeFilterAll: '全部',
+      homeFilterRunning: '进行中',
+      homeFilterFailed: '有报错',
+      homeFilterChanged: '改过文件',
+      homeSortRecent: '最近更新',
+      homeSortFailed: '报错最多',
+      homeSortFiles: '改动最多',
+      homeSortDur: '用时最长',
+      homeSortLabel: '排序',
+      homeNoMatchFilter: '没有符合当前筛选或搜索条件的对话。',
+      homeClearFilter: '清除筛选与搜索',
+      homeImportBtn: '导入日志',
+      homeImportTitle: '打开别人发给你的 WorkBuddy 会话文件（.jsonl），只在本地解析',
+      importReading: '正在读取并解析日志…',
+      importOk: '已导入，正在打开…',
+      importFail: '导入失败：',
+      dropTitle: '松开鼠标，查看这份 Agent 日志',
+      dropSub: '支持 WorkBuddy / WorkBuddy AI 的 .jsonl 文件；只在你的电脑上解析，不上传到外网',
+      cardAsk: '问',
+      cardAns: '答',
+      markOff: '标个重点（方便之后找回）',
+      markOn: '取消重点标记',
       dgKeyChip: '只看重点',
       dgKeyChipOn: '看全部',
       recordSuffix: '执行记录',
@@ -140,7 +187,7 @@
       allRecords: '全部记录',
       railAllBadge: '全',
       techTitle: '技术对照',
-      filesTitle: '文件与校验值',
+      filesTitle: '文件改动',
       railNote: '记录和文件包含本机路径与工具输出，对外分享前请先检查隐私。',
       searchPh: '搜索对话、命令、解释或输出',
       expandAll: '展开全部',
@@ -221,7 +268,7 @@
       thTime: '总耗时',
       thAvg: '平均',
       thFail: '失败',
-      filesNote: '路径从工具参数里自动提取；校验值本轮未计算（文件可能在会话之后被改动）。',
+      filesNote: '把这次对话里改过的文件集中放在一起，直接看每次改了哪几行（红删绿增）；只读过的文件列在下方。',
       filesEmpty: '记录里没有出现文件路径。',
       fhPath: '文件',
       fhOps: '操作',
@@ -252,6 +299,10 @@
       trRetry: 'Retry',
       trSame: 'Already in English',
       trProviderGoogle: 'Google Translate',
+      trProviderEdge: 'Microsoft',
+      trProviderLocal: 'On-device',
+      trLocalDownloading: 'Preparing on-device model…',
+      trProviderCache: 'local cache',
       trProviderLlm: 'LLM',
       trProviderCache: 'local cache',
       trAutoNote: 'auto-translated',
@@ -283,7 +334,7 @@
       homeEmptyAgent: 'No conversations for this agent yet.',
       homeEmpty: 'No conversations found yet.',
       homeRefresh: 'Refresh',
-      homeSearchPh: 'Search by title, workspace or model…',
+      homeSearchPh: 'Search titles, what you asked, workspace…',
       demoBtn: 'Try demo',
       demoBtnTitle: 'Open a built-in synthetic sample conversation to try the viewer (no real data)',
       demoUnavailable: 'Built-in demo data not found',
@@ -297,8 +348,17 @@
       cardDuration: 'took {d}',
       dgKicker: '30-second read',
       dgTitle: 'The gist: what happened in this conversation',
-      dgOutcomeOk: 'No failed commands or tools were recorded, and a final reply was given',
+      dgOutcomeOk: 'Completed smoothly: no failed commands or tools, and a final reply was given',
       dgOutcomeWarn: '{n} errors occurred along the way, and a final reply was still given (click to inspect each)',
+      dgOutcomeStuck: '{stuck} error(s) were never followed by a successful run — check the “Check” items below',
+      dgOutcomeStuckWithRec: '{stuck} error(s) were never followed by a successful run (check below); {rec} earlier ones recovered',
+      dgOutcomeRecovered: '{n} error(s) happened along the way, but later steps ran through and a final reply was given',
+      dgStuckBadge: 'Check',
+      dgRecBadge: 'Recovered',
+      dgStuckTip: 'No successful command or tool ran after this failure',
+      dgFactErrorsStuckLabel: 'Errors needing attention',
+      dgFactErrorsClean: 'no unresolved errors left',
+      dgRecTip: 'Later steps ran successfully after this failure',
       dgOutcomeNoReply: 'The conversation stopped before a final reply',
       dgOutcomeRunning: 'The AI is still working on this task; no result yet',
       dgMeta: '{turns} turns · took {dur}{internal}',
@@ -330,7 +390,42 @@
       dgKeyOn: 'Key moments only · click to show all',
       dgCopyLink: 'Copy page link',
       dgExport: 'Export page to share',
-      dgExportSub: 'One HTML file, works offline, no images inside',
+      dgExportSub: 'One offline HTML file, no images embedded, common secrets auto-redacted',
+      exportRedactedToast: 'Exported · {n} possible secret(s) redacted',
+      exportDoneToast: 'Exported (no obvious secrets found)',
+      diffTitle: 'What changed (red removed, green added)',
+      diffReplaceAll: 'Replace all matches',
+      diffWriteCap: 'Content written',
+      diffLines: '{n} lines',
+      diffPreviewCap: 'Previewing first {n} lines; see record fields for full content',
+      diffSkip: '… {n} unchanged lines skipped …',
+      rawArgsToggle: 'View raw argument JSON',
+      filesChangedCap: 'Files changed ({n})',
+      filesReadCap: 'Files only read ({n})',
+      filesOpsJump: 'Jump to this change',
+      fhChangedCol: 'Changes',
+      homeFilterAll: 'All',
+      homeFilterRunning: 'Running',
+      homeFilterFailed: 'With errors',
+      homeFilterChanged: 'Files changed',
+      homeSortRecent: 'Recently updated',
+      homeSortFailed: 'Most errors',
+      homeSortFiles: 'Most file changes',
+      homeSortDur: 'Longest duration',
+      homeSortLabel: 'Sort',
+      homeNoMatchFilter: 'No conversations match the current filter or search.',
+      homeClearFilter: 'Clear filters & search',
+      homeImportBtn: 'Open log file',
+      homeImportTitle: 'Open a WorkBuddy session file (.jsonl) someone shared with you — parsed locally only',
+      importReading: 'Reading and parsing log…',
+      importOk: 'Imported — opening…',
+      importFail: 'Import failed: ',
+      dropTitle: 'Drop the file to inspect this agent log',
+      dropSub: 'WorkBuddy / WorkBuddy AI .jsonl files. Parsed locally on your machine, never uploaded anywhere else.',
+      cardAsk: 'Q',
+      cardAns: 'A',
+      markOff: 'Bookmark this entry',
+      markOn: 'Remove bookmark',
       dgKeyChip: 'Key moments',
       dgKeyChipOn: 'Show all',
       recordSuffix: 'Execution Record',
@@ -363,7 +458,7 @@
       allRecords: 'All entries',
       railAllBadge: 'All',
       techTitle: 'Technical view',
-      filesTitle: 'Files & checksums',
+      filesTitle: 'File changes',
       railNote: 'Records and files contain local paths and tool output — check for privacy before sharing.',
       searchPh: 'Search dialogue, commands, explanations or output',
       expandAll: 'Expand all',
@@ -444,7 +539,7 @@
       thTime: 'Total time',
       thAvg: 'Avg',
       thFail: 'Failed',
-      filesNote: 'Paths are extracted from tool arguments; checksums are not computed in this run (files may have changed since).',
+      filesNote: 'Files modified in this conversation, with line-by-line before/after diffs (red removed, green added). Files only read are listed below.',
       filesEmpty: 'No file paths found in this record.',
       fhPath: 'File',
       fhOps: 'Ops',
@@ -538,7 +633,7 @@
     const head = Math.ceil(n * 0.34);
     return p.slice(0, head) + '…' + p.slice(-(n - head - 1));
   };
-  const agentName = (src) => ({ workbuddy: 'WorkBuddy', 'workbuddy-ai': 'WorkBuddy AI', demo: '示例对话', 'claude-code': 'Claude Code', codex: 'Codex' }[src] || src || 'Agent');
+  const agentName = (src) => ({ workbuddy: 'WorkBuddy', 'workbuddy-ai': 'WorkBuddy AI', demo: '示例对话', import: '导入的日志', 'claude-code': 'Claude Code', codex: 'Codex' }[src] || src || 'Agent');
   const letterFor = (i) => (i < 26 ? String.fromCharCode(65 + i) : 'G' + (i + 1));
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -574,6 +669,8 @@
     adapters: [],
     agentFilter: 'all',
     homeQuery: '',
+    homeFilter: 'all',
+    homeSort: 'recent',
     // 记录页
     viewMode: 'list', // list | tech | files
     scope: 'all', // 'all' | turnIndex
@@ -773,8 +870,9 @@
         if (e.kind !== 'file' || !e.path) continue;
         const nm = String((e.tool && e.tool.name) || '').toLowerCase();
         const op = FILE_TOOLS[nm] || 'r';
-        const f = files.get(e.path) || { path: e.path, r: 0, w: 0, e: 0, count: 0, lastKey: '', lastAt: 0 };
+        const f = files.get(e.path) || { path: e.path, r: 0, w: 0, e: 0, count: 0, lastKey: '', lastAt: 0, ops: [] };
         f[op]++;
+        if (op === 'w' || op === 'e') f.ops.push(e);
         f.count++;
         f.lastKey = e.key;
         f.lastAt = e.at;
@@ -811,6 +909,25 @@
     const replies = entries.filter((e) => e.kind === 'reply' && e.step && String(e.step.text || '').trim());
     const lastReply = replies.length ? replies[replies.length - 1] : null;
     const failures = entries.filter((e) => e.failed);
+    // 判断报错后来有没有跑通：向后看是否还有成功的命令/工具执行（同工具成功过更说明已恢复）
+    const isExec = (x) => !!(x.tool && (x.kind === 'command' || x.kind === 'file' || x.kind === 'tool' || x.kind === 'collab' || x.kind === 'media'));
+    const suffixOk = new Array(entries.length + 1).fill(false);
+    const laterToolOk = new Set();
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const x = entries[i];
+      const okExec = isExec(x) && !x.failed;
+      suffixOk[i] = suffixOk[i + 1] || okExec;
+      if (x.failed && x.tool) {
+        const tn = x.tool.name || '';
+        x.recovery = okExec || suffixOk[i] || laterToolOk.has(tn) ? 'recovered' : 'stuck';
+        x.retryOk = laterToolOk.has(tn);
+      } else {
+        x.recovery = '';
+      }
+      if (okExec && x.tool) laterToolOk.add(x.tool.name || '');
+    }
+    const stuckFailures = failures.filter((e) => e.recovery === 'stuck');
+    const recoveredFailures = failures.filter((e) => e.recovery !== 'stuck');
     const changed = new Map();
     for (const e of entries) {
       if (e.kind !== 'file' || !e.path) continue;
@@ -846,6 +963,8 @@
       commands: entries.filter((e) => e.kind === 'command').length,
       toolCalls: tools.length,
       failures,
+      stuckFailures,
+      recoveredFailures,
       files,
       lastReply,
       lastReplyText: lastReply ? stripMdBrief(lastReply.step.text, 190) : '',
@@ -923,16 +1042,42 @@
     return e.durationMs > 0 ? fmtDur(e.durationMs) : '';
   }
 
+  function commandPurposeOf(rawCmd, lang) {
+    const c = String(rawCmd || '');
+    const en = lang === 'en';
+    const table = [
+      [/\bnpm\s+(?:run\s+)?test\b|\bpytest\b|\bjest\b|\bvitest\b|\bgo\s+test\b/, en ? 'Run automated tests to check nothing broke' : '跑自动化测试，检查改动有没有把功能弄坏'],
+      [/\bnpm\s+(?:ci|i|install)\b|\byarn\s+install\b|\bpnpm\s+install\b|\bpip\s+install\b/, en ? 'Install third-party packages the project depends on' : '安装项目需要的依赖包（第三方组件）'],
+      [/\btsc\b|\btypecheck\b|\bmypy\b/, en ? 'Type-check the code for type errors' : '做类型检查，看代码里的类型有没有写错'],
+      [/\beslint\b|\bprettier\b|\bruff\b|\bflake8\b|\blint\b/, en ? 'Check code style and common pitfalls' : '做代码规范检查（格式和潜在问题）'],
+      [/\bgit\s+status\b/, en ? 'See which files have been modified' : '查看工作区里哪些文件被修改过'],
+      [/\bgit\s+diff\b/, en ? 'Inspect exact line-by-line code changes' : '查看代码具体改了哪些行'],
+      [/\bgit\s+log\b/, en ? 'View recent commit history' : '查看最近的提交历史'],
+      [/\bgit\s+(?:add|commit)\b/, en ? 'Save a local git snapshot (commit)' : '把改动保存到本地版本库（git 提交）'],
+      [/\bgit\s+push\b/, en ? 'Push local commits to the remote repository' : '把本地提交推送到远端仓库'],
+      [/\bgit\s+(?:clone|pull|fetch)\b/, en ? 'Fetch code from the remote repository' : '从远端仓库拉取代码'],
+      [/\b(?:grep|rg)\b/, en ? 'Search text inside files' : '在文件内容里搜索关键词'],
+      [/\bls\b|\bdir\b/, en ? 'List files in a directory' : '列出目录里有哪些文件'],
+      [/\b(?:cat|head|tail)\b/, en ? 'Read the contents of a file' : '查看文件里的内容'],
+      [/\bmkdir\b/, en ? 'Create a new folder' : '新建文件夹'],
+      [/\brm\b/, en ? 'Delete files or folders' : '删除文件或文件夹'],
+      [/\bnode\b|\bpython3?\b/, en ? 'Run a script / program' : '运行一个脚本或程序'],
+      [/\bcurl\b|\binvoke-webrequest\b/, en ? 'Send an HTTP request to a URL' : '向某个网址发起网络请求'],
+    ];
+    for (const [re, label] of table) if (re.test(c)) return label;
+    return en ? 'Run a shell command in the workspace' : '在终端里执行一条命令';
+  }
+
   function explainFor(e) {
     const lang = state.lang;
     const cwd = (state.trace && state.trace.session.cwd) || '';
     const name = (e.tool && e.tool.name) || 'tool';
     if (e.kind === 'command') {
       const a = e.tool && e.tool.args && typeof e.tool.args === 'object' ? e.tool.args : {};
-      const cmd = oneL(a.command || a.cmd || '', 70);
-      return lang === 'en'
-        ? 'Runs a shell command' + (cwd ? ' in ' + cwd : '') + (cmd ? ' — `' + cmd + '`.' : '.')
-        : '在' + (cwd ? '工作区 ' + cwd : '终端') + '执行一条 shell 命令' + (cmd ? '：`' + cmd + '`' : '') + '。';
+      const rawCmd = String(a.command || a.cmd || '');
+      const cmd = oneL(rawCmd, 70);
+      const purpose = commandPurposeOf(rawCmd, lang);
+      return purpose + (lang === 'en' ? ' — `' + cmd + '`.' : '（执行 `' + cmd + '`）');
     }
     if (e.kind === 'file') {
       const op = FILE_TOOLS[String(name).toLowerCase()] || 'r';
@@ -1050,152 +1195,210 @@
     g.scale(S, S);
     const F = '"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif';
     const s = trace.session;
+    const en = state.lang === 'en';
 
+    const C = {
+      user: '#2563eb',
+      thinking: '#8b5cf6',
+      command: '#f59e0b',
+      file: '#10b981',
+      reply: '#4f46e5',
+      other: '#94a3b8',
+      internal: '#cbd5e1',
+      fail: '#ef4444',
+    };
+    const colorOf = (it) => {
+      if (it.failed) return C.fail;
+      if (it.kind === 'user') return C.user;
+      if (it.kind === 'internal') return C.internal;
+      if (it.kind === 'thinking') return C.thinking;
+      if (it.kind === 'reply') return C.reply;
+      if (it.kind === 'tool') {
+        const nm = String((it.tool && it.tool.name) || '').toLowerCase();
+        if (COMMAND_RE.test(nm)) return C.command;
+        const op = FILE_TOOLS[nm];
+        if (op === 'w' || op === 'e') return C.file;
+      }
+      return C.other;
+    };
+
+    // 收集完整序列（含每次真实提问）
+    const items = [];
+    (trace.turns || []).forEach((turn) => {
+      if (turn.user) items.push({ kind: 'user', durationMs: 1200, turnIndex: turn.index, at: turn.user.at || turn.startedAt });
+      for (const st of turn.steps || []) {
+        const ec = st.tool ? exitCodeOf(st.tool) : null;
+        items.push({
+          kind: st.kind,
+          tool: st.tool || null,
+          failed: !!(st.tool && (st.tool.ok === false || (ec !== null && ec !== 0))),
+          durationMs: st.durationMs || 800,
+          turnIndex: turn.index,
+          at: st.at,
+        });
+      }
+    });
+
+    // 背景
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, W, H);
 
-    // header
+    // 标题与概况
     g.textBaseline = 'alphabetic';
     g.textAlign = 'left';
     g.fillStyle = '#111827';
     g.font = '700 21px ' + F;
-    g.fillText(oneL(s.title, 46), 44, 46);
+    g.fillText(oneL(s.title, 44), 44, 44);
     g.fillStyle = '#8a94a6';
     g.font = '400 12.5px ' + F;
-    const c = s.counts;
     g.fillText(
-      t('ovHeader') + '  ·  ' + c.turns + ' ' + t('unitTurns') + ' / ' + c.steps + ' ' + t('unitSteps') + '  ·  ' + fmtTime(s.startedAt) + ' – ' + fmtTime(s.endedAt),
+      t('ovHeader') + '  ·  ' + s.counts.turns + ' ' + t('unitTurns') + ' / ' + items.length + ' ' + t('unitSteps') + '  ·  ' + fmtTime(s.startedAt) + ' – ' + fmtTime(s.endedAt),
       44, 68
     );
     g.strokeStyle = '#edf1f7';
     g.lineWidth = 1;
     g.beginPath();
-    g.moveTo(44, 86);
-    g.lineTo(W - 44, 86);
+    g.moveTo(44, 82);
+    g.lineTo(W - 44, 82);
     g.stroke();
 
-    // plot area
-    const x0 = 52;
-    const x1 = W - 52;
-    const yTop = 122;
-    const yBot = H - 78;
-    g.strokeStyle = '#f1f4f9';
-    for (let i = 0; i < 4; i++) {
-      const y = yTop + ((yBot - yTop) * i) / 3;
-      g.beginPath();
-      g.moveTo(x0, y);
-      g.lineTo(x1, y);
-      g.stroke();
-    }
-
-    const steps = [];
-    for (const turn of trace.turns || []) for (const st of turn.steps || []) steps.push({ s: st, turn });
-    const n = steps.length;
-    if (!n) {
-      g.fillStyle = '#8a94a6';
-      g.font = '400 14px ' + F;
-      g.textAlign = 'center';
-      g.fillText(t('ovEmpty'), W / 2, (yTop + yBot) / 2);
-      return cv;
-    }
-    const xAt = (i) => (n === 1 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * i) / (n - 1));
-    const yOf = (st) => {
-      const lv = Math.max(0, Math.min(1, ovLevel(st)));
-      return yBot - lv * (yBot - yTop);
-    };
-    const veryDense = n > 420;
-
-    // group separators + letters（标签太挤时跳过，避免重叠）
-    let cursor = 0;
-    let lastLabelX = -9999;
-    const labelStep = veryDense ? Math.ceil((trace.turns || []).length / 12) : 1;
-    (trace.turns || []).forEach((turn, gi) => {
-      const cnt = (turn.steps || []).length;
-      if (!cnt) return;
-      const gx = xAt(cursor);
-      if (gi > 0) {
-        g.strokeStyle = '#e6ebf4';
-        g.setLineDash([3, 4]);
-        g.beginPath();
-        g.moveTo(gx, yTop - 10);
-        g.lineTo(gx, yBot + 8);
-        g.stroke();
-        g.setLineDash([]);
-      }
-      if (gi % labelStep === 0) {
-        const lab = letterFor(gi) + ' · ' + t('turnN', { n: turn.index });
-        g.font = '600 11px ' + F;
-        const lw = g.measureText(lab).width;
-        const lx = Math.min(gx + 6, x1 - lw);
-        if (lx - lastLabelX > 54) {
-          g.fillStyle = '#9aa4b5';
-          g.textAlign = 'left';
-          g.fillText(lab, lx, yTop - 8);
-          lastLabelX = lx + lw;
-        }
-      }
-      cursor += cnt;
-    });
-
-    // gradient line
-    const grad = g.createLinearGradient(x0, 0, x1, 0);
-    grad.addColorStop(0, '#6d5bd0');
-    grad.addColorStop(0.5, '#2563eb');
-    grad.addColorStop(1, '#0e9fb5');
-    g.strokeStyle = grad;
-    g.lineWidth = veryDense ? 1.25 : 1.9;
-    g.lineJoin = 'round';
-    g.lineCap = 'round';
-    g.beginPath();
-    steps.forEach((it, i) => {
-      const x = xAt(i);
-      const y = yOf(it.s);
-      if (i === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    });
-    g.stroke();
-
-    // nodes
-    const every = n > 500 ? Math.ceil(n / 500) : 1;
-    const r = veryDense ? 1.8 : 2.9;
-    steps.forEach((it, i) => {
-      if (i % every !== 0 && i !== n - 1) return;
-      g.beginPath();
-      g.arc(xAt(i), yOf(it.s), r, 0, Math.PI * 2);
-      g.fillStyle = ovColor(it.s);
-      g.fill();
-      if (!veryDense) {
-        g.strokeStyle = '#ffffff';
-        g.lineWidth = 1;
-        g.stroke();
-      }
-    });
-
-    // legend
-    const ly = H - 34;
-    let lx = 52;
-    g.font = '400 12px ' + F;
-    g.textAlign = 'left';
+    // 图例
     const legend = [
-      [t('tagThinking'), '#6d5bd0'],
-      [t('tagCommand'), '#2563eb'],
-      [t('tagFile'), '#0e9fb5'],
-      [t('tagReply'), '#12996a'],
-      [t('catFailed'), '#dc2626'],
+      [en ? 'Prompt' : '你的提问', C.user],
+      [t('tagThinking'), C.thinking],
+      [en ? 'Commands' : '跑命令', C.command],
+      [en ? 'File edits' : '改文件', C.file],
+      [t('tagReply'), C.reply],
+      [en ? 'Reads/other' : '读取/其他', C.other],
+      [en ? 'Internal' : '内部通知', C.internal],
+      [en ? 'Error' : '出错', C.fail],
     ];
+    let lx = 46;
+    g.font = '500 12px ' + F;
     for (const [lb, col] of legend) {
       g.fillStyle = col;
       g.beginPath();
-      g.arc(lx + 4, ly - 4, 4, 0, Math.PI * 2);
+      if (g.roundRect) g.roundRect(lx, 96, 11, 11, 3);
+      else g.rect(lx, 96, 11, 11);
       g.fill();
-      g.fillStyle = '#566074';
-      g.fillText(lb, lx + 13, ly);
-      lx += 13 + g.measureText(lb).width + 18;
+      g.fillStyle = '#4b5563';
+      g.fillText(lb, lx + 17, 106);
+      lx += 17 + g.measureText(lb).width + 18;
     }
-    g.textAlign = 'right';
-    g.fillStyle = '#9aa4b5';
+
+    const x0 = 46;
+    const x1 = W - 46;
+    if (!items.length) {
+      g.fillStyle = '#8a94a6';
+      g.font = '400 14px ' + F;
+      g.textAlign = 'center';
+      g.fillText(t('ovEmpty'), W / 2, 260);
+      return cv;
+    }
+
+    // 彩色时间带：按顺序切成不超过 4 条均衡轨道（绝不出现空轨道），色块宽度≈耗时
+    const weights = items.map((it) => Math.max(250, Math.min(20000, it.durationMs || 800)));
+    const T = Math.min(4, items.length);
+    const bounds = [];
+    for (let k = 0; k < T; k++) {
+      const a = Math.round((items.length * k) / T);
+      const b = k === T - 1 ? items.length : Math.max(a + 1, Math.round((items.length * (k + 1)) / T));
+      bounds.push([a, Math.min(items.length, b)]);
+    }
+
+    const trackH = 38;
+    const rowGap = 26;
+    const yBase = 140;
+    for (let k = 0; k < bounds.length; k++) {
+      const [a, b] = bounds[k];
+      const ty = yBase + k * (trackH + rowGap);
+      // 轨道底色与时间标注
+      g.fillStyle = '#f8fafc';
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x0, ty, x1 - x0, trackH, 6);
+      else g.rect(x0, ty, x1 - x0, trackH);
+      g.fill();
+      g.fillStyle = '#9aa4b5';
+      g.font = '400 10.5px ' + F;
+      g.fillText((k + 1) + ' / ' + bounds.length + (a < b && items[a].at ? ' · ' + fmtTime(items[a].at) + ' 起' : ''), x0 + 2, ty - 6);
+
+      const n = b - a;
+      if (n <= 0) continue;
+      const gap = 2;
+      const avail = Math.max(0, (x1 - x0) - gap * (n - 1));
+      const sumW = weights.slice(a, b).reduce((p, q) => p + q, 0) || 1;
+      const minW = Math.min(3.5, n ? avail / n : 3.5);
+      const flexW = Math.max(0, avail - minW * n);
+      let x = x0;
+      for (let i = a; i < b; i++) {
+        const w = n === 1 ? avail : minW + flexW * (weights[i] / sumW);
+        const drawW = i === b - 1 ? Math.max(1, x1 - x) : Math.max(1, w - 0.4);
+        g.fillStyle = colorOf(items[i]);
+        g.beginPath();
+        if (g.roundRect) g.roundRect(x, ty, drawW, trackH, 3);
+        else g.rect(x, ty, drawW, trackH);
+        g.fill();
+        x += w + gap;
+      }
+    }
+
+    // 下方两张文字卡：你问的 / AI 最后答的
+    const c1w = ((x1 - x0) - 16) / 2;
+    const cy = 398;
+    const ch = 112;
+    const wrapText = (text, x, y, maxWidth, lineH, maxLines) => {
+      g.font = '400 14px ' + F;
+      let line = '';
+      let lines = 0;
+      for (const chch of String(text || '')) {
+        if (g.measureText(line + chch).width > maxWidth) {
+          g.fillText(line, x, y + lines * lineH);
+          lines++;
+          line = chch;
+          if (lines >= maxLines) {
+            g.fillText(oneL(line, 18) + '…', x, y + (maxLines - 1) * lineH);
+            return maxLines;
+          }
+        } else line += chch;
+      }
+      if (line && lines < maxLines) { g.fillText(line, x, y + lines * lineH); lines++; }
+      return lines;
+    };
+    const firstQ = (trace.turns || []).map((t0) => (t0.user && t0.user.text) || '').find((x) => x && x.trim()) || (en ? '—' : '（无文字提问）');
+    const lastR = (() => {
+      const turs = trace.turns || [];
+      for (let i = turs.length - 1; i >= 0; i--) {
+        const reps = (turs[i].steps || []).filter((x) => x.kind === 'reply' && x.text);
+        if (reps.length) return stripMdBrief(reps[reps.length - 1].text, 220);
+      }
+      return en ? 'No final reply yet' : '还没有最终答复';
+    })();
+
+    [ [x0, en ? 'Your first question' : '你的第一个问题', firstQ, (en ? s.counts.turns + ' real prompts' : '共 ' + s.counts.turns + ' 轮真实提问')],
+      [x0 + c1w + 16, en ? 'AI’s final reply' : 'AI 最后的回答', lastR, s.model ? (en ? 'Model: ' : '模型：') + s.model : ''] ].forEach(([bx, cap, bodyTxt, footTxt]) => {
+      g.fillStyle = '#f8fafc';
+      g.strokeStyle = '#eef2f7';
+      g.beginPath();
+      if (g.roundRect) g.roundRect(bx, cy, c1w, ch, 10);
+      else g.rect(bx, cy, c1w, ch);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#64748b';
+      g.font = '700 11.5px ' + F;
+      g.fillText(cap, bx + 16, cy + 25);
+      g.fillStyle = '#1f2937';
+      wrapText(oneL(bodyTxt, 220), bx + 16, cy + 52, c1w - 32, 22, 2);
+      g.fillStyle = '#94a3b8';
+      g.font = '400 11px ' + F;
+      g.fillText(oneL(footTxt, 44), bx + 16, cy + 98);
+    });
+
+    g.fillStyle = '#94a3b8';
     g.font = '400 11.5px ' + F;
-    g.fillText('think-replay · ' + t('ovFooter'), W - 52, ly);
+    g.textAlign = 'left';
+    g.fillText(en ? 'Block width ≈ step duration · Red = failed step' : '色块越宽 ≈ 那一步耗时越长 · 红色 = 出错的那一步', x0, H - 14);
+    g.textAlign = 'right';
+    g.fillText('think-replay', x1, H - 14);
     return cv;
   }
 
@@ -1215,8 +1418,8 @@
     clock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2 1.2"/></svg>',
     search: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7.8" cy="7.8" r="5"/><path d="M11.6 11.6L15.5 15.5"/></svg>',
     chev: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>',
-    eye: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 10s2.9-5 8.2-5 8.2 5 8.2 5-2.9 5-8.2 5-8.2-5-8.2-5z"/><circle cx="10" cy="10" r="2.1" fill="currentColor" stroke="none"/></svg>',
-    eyeOff: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 10s2.9-5 8.2-5 8.2 5 8.2 5-2.9 5-8.2 5-8.2-5-8.2-5z" opacity=".45"/><path d="M3.2 3.2l13.6 13.6"/></svg>',
+    eye: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M10 2.6l2.2 4.5 4.9.7-3.6 3.5.9 4.9L10 14.4l-4.4 2.3.9-4.9-3.6-3.5 4.9-.7z"/></svg>',
+    eyeOff: '<svg viewBox="0 0 20 20" fill="#f59e0b" stroke="#d97706" stroke-width="1.3" stroke-linejoin="round"><path d="M10 2.6l2.2 4.5 4.9.7-3.6 3.5.9 4.9L10 14.4l-4.4 2.3.9-4.9-3.6-3.5 4.9-.7z"/></svg>',
     tech: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 6h8M14 6h3M3 10h3M8 10h9M3 14h11"/><circle cx="12.5" cy="6" r="1.6" fill="currentColor" stroke="none"/><circle cx="6.5" cy="10" r="1.6" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14" r="1.6" fill="currentColor" stroke="none"/></svg>',
     folder: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.6 6.2c0-1 .8-1.8 1.8-1.8h3l1.6 1.8h5.6c1 0 1.8.8 1.8 1.8v5.6c0 1-.8 1.8-1.8 1.8H4.4c-1 0-1.8-.8-1.8-1.8V6.2z"/></svg>',
     info: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.6"/><circle cx="8" cy="5.1" r=".7" fill="currentColor" stroke="none"/></svg>',
@@ -1294,6 +1497,12 @@
       '<div class="sc-meta"><b>' + esc(s.agent || agentName(s.source)) + '</b>' +
       (s.model ? ' · ' + esc(s.model) : '') +
       (durMs ? ' · ' + esc(t('cardDuration', { d: fmtDurPlain(durMs) })) : '') + '</div>' +
+      (s.previewFirst || s.previewLast
+        ? '<div class="sc-preview">' +
+          (s.previewFirst ? '<div class="sc-line"><span class="sc-k">' + esc(t('cardAsk')) + '</span><span class="sc-v">' + esc(oneL(s.previewFirst, 90)) + '</span></div>' : '') +
+          (s.previewLast ? '<div class="sc-line"><span class="sc-k ans">' + esc(t('cardAns')) + '</span><span class="sc-v">' + esc(oneL(s.previewLast, 100)) + '</span></div>' : '') +
+          '</div>'
+        : '') +
       '<div class="sc-foot">' + parts.join('') + '<span class="sc-date">' + esc(fmtDateDot(s.updatedAt) + ' ' + fmtHM(s.updatedAt)) + '</span></div>' +
       '</article>'
     );
@@ -1315,11 +1524,34 @@
   }
 
   function filterSessions() {
-    let list = state.sessions;
+    let list = state.sessions.slice();
     if (state.agentFilter !== 'all') list = list.filter((s) => (s.source || 'unknown') === state.agentFilter);
+    const hf = state.homeFilter || 'all';
+    if (hf === 'running') list = list.filter((s) => !!s.running);
+    else if (hf === 'failed') list = list.filter((s) => ((s.counts && s.counts.failed) || 0) > 0);
+    else if (hf === 'changed') list = list.filter((s) => ((s.counts && s.counts.filesChanged) || 0) > 0);
+
     const q = state.homeQuery.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((s) => [s.title, s.cwd, s.model, s.agent, s.id].some((x) => String(x || '').toLowerCase().indexOf(q) > -1));
+    if (q) {
+      list = list.filter((s) =>
+        [s.title, s.cwd, s.model, s.agent, s.id, s.previewFirst, s.previewLast, s.searchText]
+          .some((x) => String(x || '').toLowerCase().indexOf(q) > -1)
+      );
+    }
+    const sort = state.homeSort || 'recent';
+    if (sort !== 'recent') {
+      list.sort((a, b) => {
+        if (sort === 'failed') return ((b.counts && b.counts.failed) || 0) - ((a.counts && a.counts.failed) || 0) || (b.updatedAt || 0) - (a.updatedAt || 0);
+        if (sort === 'files') return ((b.counts && b.counts.filesChanged) || 0) - ((a.counts && a.counts.filesChanged) || 0) || (b.updatedAt || 0) - (a.updatedAt || 0);
+        if (sort === 'duration') {
+          const da = Math.max(0, (a.updatedAt || 0) - (a.startedAt || 0));
+          const db = Math.max(0, (b.updatedAt || 0) - (b.startedAt || 0));
+          return db - da || (b.updatedAt || 0) - (a.updatedAt || 0);
+        }
+        return 0;
+      });
+    }
+    return list;
   }
 
   function homeRailHtml() {
@@ -1330,7 +1562,7 @@
       '<span class="rail-badge all">' + t('railAllBadge') + '</span>' +
       '<span class="rail-name">' + t('agentAll') + '</span><i>' + state.sessions.length + '</i></button>';
     for (const a of agents) {
-      const badge = a.id === 'workbuddy-ai' ? 'AI' : (String(a.name || 'A').replace(/[^A-Za-z]/g, '').slice(0, 1) || 'A').toUpperCase();
+      const badge = a.id === 'workbuddy-ai' ? 'AI' : a.id === 'import' ? 'IN' : (String(a.name || 'A').replace(/[^A-Za-z]/g, '').slice(0, 1) || 'A').toUpperCase();
       h +=
         '<button class="rail-item' + (state.agentFilter === a.id ? ' active' : '') + '" data-agent="' + esc(a.id) + '">' +
         '<span class="rail-badge' + (badge.length > 1 ? ' wide' : '') + '">' + esc(badge) + '</span>' +
@@ -1353,13 +1585,54 @@
     );
   }
 
+  function homeMainHtml() {
+    const list = filterSessions();
+    const filtered = state.homeFilter !== 'all' || !!state.homeQuery.trim();
+    if (!state.sessions.length) return homeEmptyHtml();
+    if (!list.length) {
+      return (
+        '<div class="home-filter-bar">' + homeFilterBarInnerHtml() + '</div>' +
+        '<div class="empty">' +
+        '<p>' + esc(t('homeNoMatchFilter')) + '</p>' +
+        (filtered ? '<button class="btn" id="btn-clear-home-filter">' + esc(t('homeClearFilter')) + '</button>' : '') +
+        '</div>'
+      );
+    }
+    return (
+      '<div class="home-filter-bar">' + homeFilterBarInnerHtml() + '</div>' +
+      '<div class="s-grid" id="s-grid">' + list.map(sessionCardHtml).join('') + '</div>'
+    );
+  }
+
+  function homeFilterBarInnerHtml() {
+    const base = state.agentFilter !== 'all' ? state.sessions.filter((s) => (s.source || 'unknown') === state.agentFilter) : state.sessions;
+    const nRun = base.filter((s) => s.running).length;
+    const nFail = base.filter((s) => ((s.counts && s.counts.failed) || 0) > 0).length;
+    const nChg = base.filter((s) => ((s.counts && s.counts.filesChanged) || 0) > 0).length;
+    const chips = [
+      ['all', t('homeFilterAll'), base.length],
+      ['running', t('homeFilterRunning'), nRun],
+      ['failed', t('homeFilterFailed'), nFail],
+      ['changed', t('homeFilterChanged'), nChg],
+    ];
+    let h = '<div class="hfc-left">';
+    for (const [id, label, n] of chips) {
+      h += '<button class="hf-chip' + (state.homeFilter === id ? ' active' : '') + '" data-home-filter="' + id + '">' + esc(label) + ' <b>' + n + '</b></button>';
+    }
+    h += '</div><div class="hfc-right"><label class="hfc-sort">' + esc(t('homeSortLabel')) + '</label>' +
+      '<select id="home-sort" class="hf-sort">' +
+      [['recent', t('homeSortRecent')], ['failed', t('homeSortFailed')], ['files', t('homeSortFiles')], ['duration', t('homeSortDur')]]
+        .map(([v, lb]) => '<option value="' + v + '"' + ((state.homeSort || 'recent') === v ? ' selected' : '') + '>' + esc(lb) + '</option>')
+        .join('') +
+      '</select></div>';
+    return h;
+  }
+
   function renderHome() {
     if (OFFLINE) return;
-    const list = filterSessions();
     const agents = agentList();
     if (state.agentFilter !== 'all' && !agents.some((a) => a.id === state.agentFilter)) state.agentFilter = 'all';
     const agentNames = agents.map((a) => a.name).join(' / ') || '—';
-    const body = list.length ? '<div class="s-grid" id="s-grid">' + list.map(sessionCardHtml).join('') + '</div>' : homeEmptyHtml();
     app.innerHTML =
       topbarHtml('home') +
       '<main class="home">' +
@@ -1372,11 +1645,13 @@
       '      </div>' +
       '      <button class="btn" id="btn-home-refresh">' + t('homeRefresh') + '</button>' +
       '      <button class="btn ghost" id="btn-demo" title="' + esc(t('demoBtnTitle')) + '">' + esc(t('demoBtn')) + '</button>' +
+      '      <button class="btn ghost" id="btn-import-jsonl" title="' + esc(t('homeImportTitle')) + '">' + esc(t('homeImportBtn')) + '</button>' +
+      '      <input type="file" id="file-import" accept=".jsonl,.ndjson,.json,.txt" hidden>' +
       '    </div>' +
       '  </section>' +
       '  <div class="layout home-layout">' +
            homeRailHtml() +
-      '    <section class="home-main" id="home-main">' + body + '</section>' +
+      '    <section class="home-main" id="home-main">' + homeMainHtml() + '</section>' +
       '  </div>' +
       '</main>';
     document.title = t('docTitleHome');
@@ -1384,8 +1659,7 @@
 
   function renderSessionGrid() {
     const wrap = document.getElementById('home-main');
-    const list = filterSessions();
-    if (wrap) wrap.innerHTML = list.length ? '<div class="s-grid" id="s-grid">' + list.map(sessionCardHtml).join('') + '</div>' : homeEmptyHtml();
+    if (wrap) wrap.innerHTML = homeMainHtml();
   }
 
   async function loadHome() {
@@ -1462,6 +1736,7 @@
   }
   function trEligible(e) {
     if (OFFLINE || !e) return false;
+    if (e.kind === 'file') return false; // 文件内容与代码保持原样，不机翻
     const src = trSourceOf(e);
     return !!src && needsTrClient(src, trTarget());
   }
@@ -1472,48 +1747,186 @@
     return state.trOn.has(e.key) ? 'tr' : 'orig';
   }
   function trProviderLabel(p) {
+    if (p === 'edge') return t('trProviderEdge');
     if (p === 'google') return t('trProviderGoogle');
     if (p === 'llm') return t('trProviderLlm');
+    if (p === 'local-browser') return t('trProviderLocal');
     return t('trProviderCache');
   }
+
+  // ---------- 浏览器内置离线翻译（Edge Translator API，免费、不外传；可用/可下载时才走） ----------
+  const localAvailCache = new Map();
+  function clientProtectInline(text) {
+    const items = [];
+    const re = /`[^`\n]+`|https?:\/\/[^\s)\]}>"']+/g;
+    const replaced = String(text || '').replace(re, (m) => {
+      let item = m;
+      let trail = '';
+      if (item[0] !== '`') {
+        const tm = /[.,;:!?，。；：！？]+$/.exec(item);
+        if (tm) { trail = tm[0]; item = item.slice(0, -trail.length); }
+      }
+      const i = items.length;
+      items.push(item);
+      return '⟦' + i + '⟧' + trail;
+    });
+    return { text: replaced, items };
+  }
+  function clientRestoreInline(text, items) {
+    const seen = new Set();
+    const out = String(text || '').replace(/[​‌‍﻿]*⟦\s*(\d+)\s*⟧[​‌‍﻿]*/g, (m, n) => {
+      const i = Number(n);
+      if (items[i] == null) return m;
+      seen.add(i);
+      return items[i];
+    });
+    if (seen.size !== items.length) throw new Error('placeholder lost');
+    return out;
+  }
+  function clientProseChunks(text, maxLen = 1200) {
+    // 返回 [{ code: boolean, text: string }]（代码块原样不送模型）
+    const lines = String(text || '').split(/(?<=\n)/);
+    const out = [];
+    let buf = '';
+    let code = '';
+    let fence = null;
+    const flush = () => { if (buf) { out.push({ code: false, text: buf }); buf = ''; } };
+    for (const ln of lines) {
+      const m = /^\s*(```+|~~~+)/.exec(ln);
+      if (!fence) {
+        if (m) { flush(); fence = m[1]; code = ln; }
+        else buf += ln;
+      } else {
+        code += ln;
+        if (m && m[1][0] === fence[0] && m[1].length >= fence.length) {
+          out.push({ code: true, text: code }); code = ''; fence = null;
+        }
+      }
+    }
+    if (code) out.push({ code: true, text: code });
+    else flush();
+    // 把过长的正文段切成小段，避免超出端侧模型上下文
+    const finalParts = [];
+    for (const p of out) {
+      if (p.code || p.text.length <= maxLen) { finalParts.push(p); continue; }
+      let rest = p.text;
+      while (rest.length > maxLen) {
+        let cut = rest.lastIndexOf('\n', maxLen);
+        if (cut < maxLen * 0.4) cut = rest.lastIndexOf(' ', maxLen);
+        if (cut <= 0) cut = maxLen;
+        finalParts.push({ code: false, text: rest.slice(0, cut) });
+        rest = rest.slice(cut);
+      }
+      if (rest) finalParts.push({ code: false, text: rest });
+    }
+    return finalParts;
+  }
+
+  async function tryBrowserLocalTr(e, item) {
+    if (typeof self === 'undefined' || typeof self.Translator !== 'function' || !self.Translator.availability) return null;
+    const to = trTarget();
+    const pair = to === 'en' ? { sourceLanguage: 'zh', targetLanguage: 'en' } : { sourceLanguage: 'en', targetLanguage: 'zh-Hans' };
+    const pk = pair.sourceLanguage + '->' + pair.targetLanguage;
+    try {
+      if (!localAvailCache.has(pk)) localAvailCache.set(pk, self.Translator.availability(pair).catch(() => 'unavailable'));
+      const avail = await localAvailCache.get(pk);
+      if (avail !== 'available' && avail !== 'downloadable') return null;
+      if (avail === 'downloadable') {
+        item.note = t('trLocalDownloading');
+        refreshTrBoxes(e);
+      }
+      const session = await self.Translator.create(pair);
+      try {
+        const src = trSourceOf(e);
+        const parts = clientProseChunks(src, 1200);
+        let out = '';
+        for (const p of parts) {
+          if (p.code) { out += p.text; continue; }
+          const mm = /^(\s*)([\s\S]*?)(\s*)$/.exec(p.text);
+          const lead = mm ? mm[1] : '';
+          const core = mm ? mm[2] : p.text;
+          const trail = mm ? mm[3] : '';
+          if (!core) { out += p.text; continue; }
+          const prot = clientProtectInline(core);
+          const tr = await session.translate(prot.text);
+          out += lead + clientRestoreInline(tr, prot.items) + trail;
+        }
+        return { text: out, provider: 'local-browser' };
+      } finally {
+        try { if (session.destroy) session.destroy(); } catch (err) {}
+      }
+    } catch (err) {
+      return null; // 本地模型失败自动落到服务端免费通道
+    }
+  }
+
+  async function fetchServerTr(text, to) {
+    const r = await fetch('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, to }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || j.ok === false) {
+      const err = new Error((j && (j.message || j.error)) || 'HTTP ' + r.status);
+      err.attempts = (j && j.attempts) || [];
+      throw err;
+    }
+    return j;
+  }
+
   function ensureTr(e) {
     if (!trEligible(e)) return null;
     const key = trKeyOf(e);
     const hit = state.trCache.get(key);
     if (hit) return hit;
     const to = trTarget();
-    const item = { status: 'loading', text: '', provider: '', error: '', same: false };
+    const item = { status: 'loading', text: '', provider: '', error: '', same: false, attempts: [], note: '' };
     state.trCache.set(key, item);
-    fetch('/api/translate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: trSourceOf(e), to }),
-    })
-      .then((r) => r.json().then((j) => ({ ok: r.ok, status: r.status, j })))
-      .then(({ ok, status, j }) => {
-        if (!ok || !j || j.ok === false) {
-          throw new Error((j && (j.message || j.error)) || 'HTTP ' + status);
-        }
+    (async () => {
+      // 1) 浏览器自带离线模型可用/可下载时优先（0 成本、不联网、不外传）；失败自动落到 2
+      const local = await tryBrowserLocalTr(e, item);
+      if (local && local.text) {
         item.status = 'done';
-        item.text = j.text || '';
-        item.provider = j.provider || '';
-        item.same = !!j.same;
-      })
+        item.text = local.text;
+        item.provider = local.provider;
+        item.same = false;
+        item.note = '';
+        return;
+      }
+      // 2) 服务端免费多源链路（Edge → Google → 可选 LLM），自动切换并缓存
+      const j = await fetchServerTr(trSourceOf(e), to);
+      item.status = 'done';
+      item.text = j.text || '';
+      item.provider = j.provider || '';
+      item.same = !!j.same;
+      item.note = '';
+    })()
       .catch((err) => {
         item.status = 'error';
         item.error = String((err && err.message) || err);
+        item.attempts = (err && err.attempts) || [];
+        item.note = '';
       })
       .finally(() => refreshTrBoxes(e));
     return item;
   }
+  function shortProviderName(p) {
+    if (p === 'edge') return state.lang === 'en' ? 'Edge' : '微软';
+    if (p === 'google') return 'Google';
+    if (p === 'llm') return 'LLM';
+    return p;
+  }
   function trOrigHtml(e) {
     const text = trSourceOf(e);
+    if (e.kind === 'file') return '<pre class="code-out">' + esc(text) + '</pre>';
     if (e.kind === 'user') return '<div class="md body-text">' + mdLite(text) + '</div>';
     if (e.kind === 'thinking') return '<div class="md body-text think-text">' + mdLite(text) + '</div>';
     if (e.kind === 'reply' || e.kind === 'note') return '<div class="md body-text">' + mdLite(text) + '</div>';
     return '<div class="md out-md">' + mdLite(text) + '</div>';
   }
   function trDoneHtml(e, text) {
+    if (e.kind === 'file') return '<pre class="code-out">' + esc(text) + '</pre>';
     if (e.kind === 'user') return '<div class="md body-text tr-text">' + mdLite(text) + '</div>';
     if (e.kind === 'thinking') return '<div class="md body-text think-text tr-text">' + mdLite(text) + '</div>';
     if (e.kind === 'reply' || e.kind === 'note') return '<div class="md body-text tr-text">' + mdLite(text) + '</div>';
@@ -1527,10 +1940,13 @@
     let meta = '';
     if (mode === 'tr') {
       const item = ensureTr(e);
-      if (!item || item.status === 'loading') meta = esc(t('trLoading'));
+      if (!item || item.status === 'loading') meta = esc(item.note || t('trLoading'));
       else if (item.status === 'error') {
-        meta = '<span class="tr-err">' + esc(t('trFailed')) + '</span><span class="tr-err-d" title="' + esc(item.error) + '">' + esc(item.error) + '</span>' +
-          '<button class="mini-link" data-tr-retry="' + esc(e.key) + '">' + esc(t('trRetry')) + '</button>';
+        meta = '<span class="tr-err">' + esc(t('trFailed')) + '</span><button class="mini-link" data-tr-retry="' + esc(e.key) + '">' + esc(t('trRetry')) + '</button>';
+        const list = item.attempts && item.attempts.length
+          ? '<ul class="tr-attempts">' + item.attempts.map((a) => '<li><b>' + esc(shortProviderName(a.provider)) + '</b>：' + esc(a.reason) + '</li>').join('') + '</ul>'
+          : '<div class="tr-attempt-raw">' + esc(item.error) + '</div>';
+        body = '<div class="tr-fail-wrap">' + list + '</div>' + origHtml;
       } else if (item.same) {
         meta = esc(t('trSame'));
       } else {
@@ -1610,6 +2026,13 @@
       (state.thumbUrl ? '<img src="' + state.thumbUrl + '" alt="' + esc(t('thumbAlt')) + '">' : '<span class="thumb-empty">' + t('ovEmpty') + '</span>') +
       '      <span class="thumb-link">' + t('overviewLink') + ' ↗</span>' +
       '    </button>' +
+      '    <div class="thumb-legend">' +
+      '      <span><i style="background:#2563eb"></i>' + (state.lang === 'en' ? 'Prompt' : '提问') + '</span>' +
+      '      <span><i style="background:#8b5cf6"></i>' + t('tagThinking') + '</span>' +
+      '      <span><i style="background:#f59e0b"></i>' + (state.lang === 'en' ? 'Cmd' : '命令') + '</span>' +
+      '      <span><i style="background:#10b981"></i>' + (state.lang === 'en' ? 'Edit' : '改文件') + '</span>' +
+      '      <span><i style="background:#ef4444"></i>' + (state.lang === 'en' ? 'Error' : '出错') + '</span>' +
+      '    </div>' +
       '  </aside>' +
       '</section>'
     );
@@ -1640,11 +2063,14 @@
     if (!d) return '';
     const running = !OFFLINE && d.endedAt && Date.now() - d.endedAt < 90000;
     const errN = d.failures.length;
-    const level = running ? 'running' : !d.lastReply ? 'noreply' : errN ? 'warn' : 'ok';
+    const stuckN = d.stuckFailures ? d.stuckFailures.length : errN;
+    const recN = errN - stuckN;
+    const level = running ? 'running' : !d.lastReply ? 'noreply' : stuckN > 0 ? 'warn' : 'ok';
     const outcome =
       level === 'running' ? t('dgOutcomeRunning') :
       level === 'noreply' ? t('dgOutcomeNoReply') :
-      level === 'warn' ? t('dgOutcomeWarn', { n: errN }) : t('dgOutcomeOk');
+      stuckN > 0 ? (recN > 0 ? t('dgOutcomeStuckWithRec', { stuck: stuckN, rec: recN }) : t('dgOutcomeStuck', { stuck: stuckN })) :
+      recN > 0 ? t('dgOutcomeRecovered', { n: recN }) : t('dgOutcomeOk');
     const meta = t('dgMeta', {
       turns: d.turns,
       dur: fmtDurPlain(d.durationMs),
@@ -1655,7 +2081,7 @@
       '<div class="dg-fact"><b>' + d.turns + '<small>' + esc(t('dgFactTurnsUnit')) + '</small></b><span>' + esc(t('dgFactTurns')) + '</span></div>' +
       '<div class="dg-fact' + (d.files.length ? ' is-blue' : '') + '"><b>' + d.files.length + '<small>' + esc(t('dgFactFilesUnit')) + '</small></b><span>' + esc(t('dgFactFiles')) + '</span></div>' +
       '<div class="dg-fact"><b>' + fmtNum(d.toolCalls) + '<small>' + esc(t('dgFactCmdUnit')) + '</small></b><span>' + esc(t('dgFactCmd')) + ' · ' + esc(t('dgFactCmdSub', { n: fmtNum(d.commands) })) + '</span></div>' +
-      '<div class="dg-fact' + (errN ? ' is-fail' : ' is-ok') + '"><b>' + errN + '<small>' + esc(t('dgFactErrorsUnit')) + '</small></b><span>' + esc(t('dgFactErrors')) + (errN ? '' : ' · ' + esc(t('dgFactErrorsNone'))) + '</span></div>' +
+      '<div class="dg-fact' + (stuckN > 0 ? ' is-fail' : ' is-ok') + '"><b>' + stuckN + '<small>' + esc(t('dgFactErrorsUnit')) + '</small></b><span>' + esc(stuckN > 0 ? t('dgFactErrorsStuckLabel') : t('dgFactErrorsClean')) + (recN > 0 && !stuckN ? ' · ' + errN + '→0' : '') + '</span></div>' +
       '</div>';
     const finalHtml = d.lastReply
       ? '<p class="dg-final-text">' + esc(d.lastReplyText || oneL(d.lastReply.step.text, 180)) + '</p>' +
@@ -1675,13 +2101,18 @@
         '</div>' +
         (d.files.length > 4 ? '<p class="dg-more">' + esc(t('dgFilesMore', { n: d.files.length - 4 })) + '</p>' : '')
       : '<p class="dg-empty">' + esc(t('dgFilesEmpty')) + '</p>';
+    const orderedErrs = d.stuckFailures ? d.stuckFailures.concat(d.recoveredFailures) : d.failures;
     const errsHtml = errN
       ? '<div class="dg-list">' +
-        d.failures.slice(0, 3).map((e) =>
-          '<button class="dg-item" data-jump="' + esc(e.key) + '">' +
-          '<span class="dg-op dg-op-err">!</span>' +
-          '<span class="dg-item-main"><b>' + esc(e.key + ' · ' + summaryOf(e)) + '</b><i>' + esc(tagLabelOf(e)) + '</i></span></button>'
-        ).join('') +
+        orderedErrs.slice(0, 3).map((e) => {
+          const st = e.recovery === 'stuck';
+          return (
+            '<button class="dg-item" data-jump="' + esc(e.key) + '" title="' + esc(st ? t('dgStuckTip') : t('dgRecTip')) + '">' +
+            '<span class="dg-op ' + (st ? 'dg-op-err' : 'dg-op-ok') + '">' + (st ? '!' : '✓') + '</span>' +
+            '<span class="dg-item-main"><b>' + esc(e.key + ' · ' + summaryOf(e)) + '</b><i>' + esc(tagLabelOf(e)) + '</i></span>' +
+            '<span class="dg-rec-badge ' + (st ? 'bad' : 'ok') + '">' + esc(st ? t('dgStuckBadge') : t('dgRecBadge')) + '</span></button>'
+          );
+        }).join('') +
         '</div>' +
         (errN > 3 ? '<button class="mini-link dg-more-link" data-digest-cat="failed">' + esc(t('dgErrorsMore', { n: errN })) + '</button>' : '')
       : '<p class="dg-empty dg-empty-ok">' + esc(t('dgErrorsEmpty')) + '</p>';
@@ -1968,6 +2399,148 @@
     );
   }
 
+  // ============================================================
+  //  文件 Diff（把 Edit/Write 的 JSON 参数变成普通人能看懂的红绿对比）
+  // ============================================================
+  function lineDiff(oldText, newText) {
+    const a = String(oldText == null ? '' : oldText).replace(/\r\n/g, '\n').split('\n');
+    const b = String(newText == null ? '' : newText).replace(/\r\n/g, '\n').split('\n');
+    if (!oldText && newText) return b.map((s) => ({ t: '+', s }));
+    if (oldText && !newText) return a.map((s) => ({ t: '-', s }));
+    let pre = 0;
+    while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+    let suf = 0;
+    while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+    const am = a.slice(pre, a.length - suf);
+    const bm = b.slice(pre, b.length - suf);
+    const out = [];
+    for (let i = 0; i < pre; i++) out.push({ t: ' ', s: a[i] });
+    const n = am.length;
+    const m = bm.length;
+    if (n === 0) for (const s of bm) out.push({ t: '+', s });
+    else if (m === 0) for (const s of am) out.push({ t: '-', s });
+    else if ((n + 1) * (m + 1) > 260000) {
+      for (const s of am) out.push({ t: '-', s });
+      for (const s of bm) out.push({ t: '+', s });
+    } else {
+      const W = m + 1;
+      const dp = new Uint32Array((n + 1) * W);
+      for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+          dp[i * W + j] = am[i] === bm[j] ? dp[(i + 1) * W + (j + 1)] + 1 : Math.max(dp[(i + 1) * W + j], dp[i * W + (j + 1)]);
+        }
+      }
+      let i = 0;
+      let j = 0;
+      while (i < n && j < m) {
+        if (am[i] === bm[j]) { out.push({ t: ' ', s: am[i] }); i++; j++; }
+        else if (dp[(i + 1) * W + j] >= dp[i * W + (j + 1)]) { out.push({ t: '-', s: am[i] }); i++; }
+        else { out.push({ t: '+', s: bm[j] }); j++; }
+      }
+      while (i < n) out.push({ t: '-', s: am[i++] });
+      while (j < m) out.push({ t: '+', s: bm[j++] });
+    }
+    for (let i = a.length - suf; i < a.length; i++) out.push({ t: ' ', s: a[i] });
+    return out;
+  }
+
+  function collapseDiffRows(rows) {
+    const keep = new Uint8Array(rows.length); // 2=保留 0=跳过
+    for (let i = 0; i < rows.length; i++) if (rows[i].t !== ' ') keep[i] = 2;
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].t === ' ') continue;
+      for (let k = Math.max(0, i - 2); k <= Math.min(rows.length - 1, i + 2); k++) if (!keep[k]) keep[k] = 2;
+    }
+    const out = [];
+    let skip = 0;
+    for (let i = 0; i < rows.length; i++) {
+      if (keep[i] === 2) {
+        if (skip) { out.push({ t: '~', s: t('diffSkip', { n: skip }) }); skip = 0; }
+        out.push(rows[i]);
+      } else skip++;
+    }
+    if (skip) out.push({ t: '~', s: t('diffSkip', { n: skip }) });
+    return out;
+  }
+
+  function diffBlockHtml(oldText, newText, maxRows = 320) {
+    const all = collapseDiffRows(lineDiff(oldText, newText));
+    const rows = all.slice(0, maxRows);
+    let h = '<div class="diff-block">';
+    for (const r of rows) {
+      if (r.t === '~') {
+        h += '<div class="dl skip">' + esc(r.s) + '</div>';
+      } else {
+        const cls = r.t === '+' ? 'add' : r.t === '-' ? 'del' : 'ctx';
+        h += '<div class="dl ' + cls + '"><span class="dl-s">' + (r.t === ' ' ? ' ' : r.t) + '</span><span class="dl-c">' + (esc(r.s) || ' ') + '</span></div>';
+      }
+    }
+    if (all.length > maxRows) h += '<div class="dl skip">' + esc(t('diffPreviewCap', { n: maxRows })) + '</div>';
+    return h + '</div>';
+  }
+
+  function fileArgsObj(tool) {
+    if (tool && tool.args && typeof tool.args === 'object') return tool.args;
+    if (tool && tool.argsText) {
+      try { return JSON.parse(tool.argsText); } catch (e) {}
+    }
+    return {};
+  }
+
+  function fileDiffArgsHtml(e) {
+    const tool = e.tool || {};
+    const nm = String(tool.name || '').toLowerCase();
+    const op = FILE_TOOLS[nm] || 'r';
+    const a = fileArgsObj(tool);
+    const rawDetails =
+      '<details class="raw-details"><summary>' + esc(t('rawArgsToggle')) + '</summary>' +
+      '<div class="term"><pre class="term-code">' + esc(tool.argsText || '—') + '</pre></div></details>';
+    if (op === 'e') {
+      const edits = Array.isArray(a.edits) ? a.edits : [a];
+      let h = '<div class="diff-head"><span class="diff-title">' + esc(t('diffTitle')) + '</span>' +
+        (a.replace_all || edits.some((x) => x && x.replace_all) ? '<span class="diff-badge">' + esc(t('diffReplaceAll')) + '</span>' : '') + '</div>';
+      edits.forEach((ed, idx) => {
+        const o = ed && ed.old_string != null ? String(ed.old_string) : '';
+        const nw = ed && ed.new_string != null ? String(ed.new_string) : '';
+        h += edits.length > 1 ? '<div class="diff-subcap">#' + (idx + 1) + ' / ' + edits.length + '</div>' : '';
+        h += diffBlockHtml(o, nw);
+      });
+      return h + rawDetails;
+    }
+    if (op === 'w') {
+      const content = a.content != null ? String(a.content) : '';
+      const totalLines = content ? content.split(/\r?\n/).length : 0;
+      let h = '<div class="diff-head"><span class="diff-title">' + esc(t('diffWriteCap')) + '</span><span class="diff-count">' + esc(t('diffLines', { n: fmtNum(totalLines) })) + '</span></div>';
+      h += diffBlockHtml('', content, 180);
+      return h + rawDetails;
+    }
+    return rawDetails;
+  }
+
+  function fileDiffOpsHtml(ops) {
+    let h = '';
+    ops.forEach((e, idx) => {
+      const tool = e.tool || {};
+      const nm = String(tool.name || '').toLowerCase();
+      const op = FILE_TOOLS[nm] || 'r';
+      const a = fileArgsObj(tool);
+      h += '<div class="fd-op">' +
+        '<div class="fd-op-head"><span class="fd-op-badge">' + (op === 'w' ? esc(t('opWrite')) : esc(t('opEdit'))) + '</span>' +
+        '<span class="fd-op-time">#' + (idx + 1) + ' · ' + esc(fmtTime(e.at)) + '</span>' +
+        '<button class="mini-link" data-jump="' + esc(e.key) + '">' + esc(e.key) + ' →</button></div>';
+      if (op === 'w') {
+        h += diffBlockHtml('', a.content != null ? String(a.content) : '', 120);
+      } else {
+        const edits = Array.isArray(a.edits) ? a.edits : [a];
+        for (const ed of edits) {
+          h += diffBlockHtml(ed && ed.old_string != null ? String(ed.old_string) : '', ed && ed.new_string != null ? String(ed.new_string) : '', 100);
+        }
+      }
+      h += '</div>';
+    });
+    return h;
+  }
+
   function bodyHtml(e) {
     const parts = [];
     if (e.kind === 'user') {
@@ -2015,12 +2588,15 @@
         '<div class="meta-line"><span class="st ' + st + '">' + stLabel + '</span>' +
           '<span class="dot-sep">·</span>' + esc(fmtDur(e.durationMs)) +
           (cwd ? '<span class="dot-sep">·</span><span class="cwd">' + esc(cwd) + '</span>' : '') +
+          (e.failed && e.recovery ? '<span class="st-recovery ' + e.recovery + '" title="' + esc(e.recovery === 'stuck' ? t('dgStuckTip') : t('dgRecTip')) + '">' + esc(e.recovery === 'stuck' ? t('dgStuckBadge') : t('dgRecBadge')) + '</span>' : '') +
           '</div>'
       );
       if (e.kind === 'command') {
         const a = tool.args && typeof tool.args === 'object' ? tool.args : {};
         const cmd = a.command || a.cmd || tool.argsText || '';
         parts.push('<div class="term"><div class="term-cap">' + t('cmdCap') + '</div><pre class="term-code">$ ' + esc(cmd) + '</pre></div>');
+      } else if (e.kind === 'file') {
+        parts.push(fileDiffArgsHtml(e));
       } else {
         parts.push('<div class="term"><div class="term-cap plain">' + t('argsCap') + ' · ' + esc(tool.name || 'tool') + '</div><pre class="term-code">' + esc(tool.argsText || '—') + '</pre></div>');
       }
@@ -2140,34 +2716,48 @@
 
   function filesHtml() {
     const files = state.model.files;
-    let table;
-    if (!files.length) table = '<div class="empty">' + t('filesEmpty') + '</div>';
-    else {
-      table =
-        '<div class="ftable">' +
-        '<div class="ft-row ft-head"><span>' + t('fhPath') + '</span><span>' + t('fhOps') + '</span><span>' + t('fhCount') + '</span><span>' + t('fhLast') + '</span><span>' + t('fhHash') + '</span></div>' +
-        files
-          .map((f) => {
-            const ops = [];
-            if (f.r) ops.push(t('opRead') + ' ×' + f.r);
-            if (f.w) ops.push(t('opWrite') + ' ×' + f.w);
-            if (f.e) ops.push(t('opEdit') + ' ×' + f.e);
-            return (
-              '<div class="ft-row"><span class="ft-path" title="' + esc(f.path) + '">' + esc(shortenPath(f.path, 62)) + '</span>' +
-              '<span class="ft-ops">' + ops.map((o) => '<em>' + esc(o) + '</em>').join('') + '</span>' +
-              '<span class="ft-num">' + f.count + '</span>' +
-              '<span class="ft-last"><button class="mini-link" data-jump="' + f.lastKey + '">' + f.lastKey + ' →</button></span>' +
-              '<span class="ft-num muted">—</span></div>'
-            );
-          })
-          .join('') +
-        '</div>'
+    const changed = files.filter((f) => f.ops && f.ops.length);
+    const readOnly = files.filter((f) => !f.ops || !f.ops.length);
+    let changedHtml;
+    if (!changed.length) {
+      changedHtml = '<p class="dg-empty">' + esc(t('dgFilesEmpty')) + '</p>';
+    } else {
+      changedHtml = changed
+        .map((f, idx) => {
+          const ops = [];
+          if (f.w) ops.push(t('opWrite') + ' ×' + f.w);
+          if (f.e) ops.push(t('opEdit') + ' ×' + f.e);
+          return (
+            '<details class="fd-card"' + (idx < 5 ? ' open' : '') + '>' +
+            '<summary><span class="fd-path" title="' + esc(f.path) + '">' + esc(shortenPath(f.path, 68)) + '</span>' +
+            '<span class="fd-ops">' + ops.map((o) => '<em>' + esc(o) + '</em>').join('') + '</span>' +
+            '<span class="fd-count">' + f.ops.length + '</span></summary>' +
+            '<div class="fd-body">' + fileDiffOpsHtml(f.ops) + '</div></details>'
+          );
+        })
+        .join('');
     }
+    const readHtml = readOnly.length
+      ? '<div class="fd-read-block"><div class="dg-cap">' + esc(t('filesReadCap', { n: readOnly.length })) + '</div>' +
+        '<div class="ftable">' +
+        readOnly
+          .map(
+            (f) =>
+              '<div class="ft-row ft-read"><span class="ft-path" title="' + esc(f.path) + '">' + esc(shortenPath(f.path, 64)) + '</span>' +
+              '<span class="ft-ops"><em>' + esc(t('opRead')) + ' ×' + f.r + '</em></span>' +
+              '<span class="ft-num">' + f.count + '</span>' +
+              '<span class="ft-last"><button class="mini-link" data-jump="' + f.lastKey + '">' + f.lastKey + ' →</button></span></div>'
+          )
+          .join('') +
+        '</div></div>'
+      : '';
     return (
-      '<div class="panel">' +
+      '<div class="panel ftable">' +
       '<div class="panel-head"><h2>' + t('filesTitle') + '</h2></div>' +
       '<p class="panel-note">' + t('filesNote') + '</p>' +
-      table +
+      '<div class="dg-cap">' + esc(t('filesChangedCap', { n: changed.length })) + '</div>' +
+      changedHtml +
+      readHtml +
       '</div>'
     );
   }
@@ -2380,25 +2970,140 @@
     return out.join('\n');
   }
 
+  function clientRedactText(text) {
+    let out = String(text || '');
+    let count = 0;
+    const patterns = [
+      /\bgh[pousr]_[A-Za-z0-9]{16,}\b/g,
+      /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
+      /\bsk-[A-Za-z0-9_-]{20,}\b/g,
+      /\bAKIA[0-9A-Z]{16}\b/g,
+      /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+    ];
+    for (const re of patterns) out = out.replace(re, (m) => { count++; return '***REDACTED***'; });
+    out = out.replace(/(\bBearer\s+)(?!REDACTED\b)[A-Za-z0-9._~+/=-]{18,}/gi, (m, p1) => { count++; return p1 + '***REDACTED***'; });
+    return { text: out, count };
+  }
+
+  async function downloadFromServer(url, fallbackName) {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const redactedCount = Number(res.headers.get('X-Redacted-Count') || 0);
+    const blob = await res.blob();
+    let name = fallbackName;
+    const cd = res.headers.get('Content-Disposition') || '';
+    const m = /filename="?([^";]+)"?/i.exec(cd);
+    if (m && m[1]) name = m[1];
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+    return { name, redactedCount };
+  }
+
+  function toastRedactedResult(kindLabel, count) {
+    if (count > 0) toast(t('exportRedactedToast', { n: count }));
+    else toast(kindLabel + ' · ' + t('exportDoneToast'));
+  }
+
   function exportJson() {
     if (!state.trace) return;
-    downloadText(JSON.stringify(state.trace, null, 2), fileStem() + '.json', 'application/json;charset=utf-8');
-    toast('JSON · ' + fileStem() + '.json');
+    if (OFFLINE) {
+      const c = clientRedactText(JSON.stringify(state.trace, null, 2));
+      downloadText(c.text, fileStem() + '.json', 'application/json;charset=utf-8');
+      toastRedactedResult('JSON', c.count);
+      return;
+    }
+    downloadFromServer('/api/export-json/' + encodeURIComponent(state.trace.session.id), fileStem() + '.json')
+      .then((r) => toastRedactedResult('JSON', r.redactedCount))
+      .catch(() => {
+        const c = clientRedactText(JSON.stringify(state.trace, null, 2));
+        downloadText(c.text, fileStem() + '.json', 'application/json;charset=utf-8');
+        toastRedactedResult('JSON', c.count);
+      });
   }
   function exportHtml() {
     if (OFFLINE || !state.trace) return;
     toast(t('exportHtmlToast'));
-    const a = document.createElement('a');
-    a.href = '/api/export/' + encodeURIComponent(state.trace.session.id);
-    a.download = '';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    downloadFromServer('/api/export/' + encodeURIComponent(state.trace.session.id), fileStem() + '.html')
+      .then((r) => toastRedactedResult('HTML', r.redactedCount))
+      .catch(() => {
+        const a = document.createElement('a');
+        a.href = '/api/export/' + encodeURIComponent(state.trace.session.id);
+        a.download = '';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      });
   }
   function exportMd() {
-    downloadText(buildMarkdown(), fileStem() + '.md', 'text/markdown;charset=utf-8');
-    toast('Markdown · ' + fileStem() + '.md');
+    const raw = buildMarkdown();
+    const c = clientRedactText(raw);
+    downloadText(c.text, fileStem() + '.md', 'text/markdown;charset=utf-8');
+    toastRedactedResult('Markdown', c.count);
   }
+
+  async function importJsonlFile(file) {
+    if (!file || OFFLINE) return;
+    if (file.size > 60 * 1024 * 1024) {
+      toast(t('importFail') + 'file > 60 MB');
+      return;
+    }
+    toast(t('importReading'));
+    try {
+      const text = await file.text();
+      const res = await fetch('/api/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: file.name || 'imported.jsonl', text }),
+      });
+      const j = await res.json().catch(() => null);
+      if (!res.ok || !j || !j.ok) throw new Error((j && (j.message || j.error)) || 'HTTP ' + res.status);
+      toast(t('importOk'));
+      location.hash = '#/s/' + encodeURIComponent(j.id);
+    } catch (err) {
+      toast(t('importFail') + String((err && err.message) || err));
+    }
+  }
+
+  function setupDropZone() {
+    if (OFFLINE || typeof document === 'undefined' || !document.body) return;
+    const veil = document.createElement('div');
+    veil.id = 'drop-veil';
+    veil.hidden = true;
+    veil.innerHTML = '<div class="drop-card"><div class="drop-icon">⇩</div><h3>' + esc(t('dropTitle')) + '</h3><p>' + esc(t('dropSub')) + '</p></div>';
+    document.body.appendChild(veil);
+    let depth = 0;
+    const hasFiles = (ev) => ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes('Files');
+    window.addEventListener('dragenter', (ev) => {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      depth++;
+      veil.hidden = false;
+    });
+    window.addEventListener('dragover', (ev) => {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
+    });
+    window.addEventListener('dragleave', () => {
+      depth = Math.max(0, depth - 1);
+      if (!depth) veil.hidden = true;
+    });
+    window.addEventListener('drop', (ev) => {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      depth = 0;
+      veil.hidden = true;
+      const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (f) importJsonlFile(f);
+    });
+  }
+
   function rawDownload() {
     if (OFFLINE || !state.trace) return;
     location.href = '/api/bundle/' + encodeURIComponent(state.trace.session.id);
@@ -2423,15 +3128,16 @@
           '<section><h4>怎么读</h4><ul>' +
           '<li><b>先看摘要</b>：页面顶部的「30 秒看懂」先给结论、AI 最后答复、改过的文件和出错的地方；点「只看重点」能把几百条记录收成几条关键节点，随时可切回全部。</li>' +
           '<li><b>点任意一行</b>展开 / 收起原文；同一行的箭头同效。</li>' +
-          '<li><b>点行首的眼睛</b>标记该条；打开顶栏「隐藏已标记」后，被标记的条目不显示（分享前藏敏感内容用）。</li>' +
-          '<li><b>左侧「记录目录」</b>按你的真实提问分轮；Agent 内部触发的后台任务通知 / 上下文摘要会缩进挂在所属轮次下面（如「内部 1 · 后台任务通知」），不算新的一轮，点它可以单独查看这一段。「技术对照」（工具次数 / 耗时）与「文件与校验值」也在下面。</li>' +
+          '<li><b>点行首的星标</b>给这条加书签；开启顶栏「隐藏已标记」后，加书签的行会在列表里隐藏（只影响当前屏幕显示，不影响导出）。</li>' +
+          '<li><b>左侧「记录目录」</b>按你的真实提问分轮；Agent 内部触发的后台任务通知 / 上下文摘要会缩进挂在所属轮次下面，不算新的一轮。「文件改动」页按文件直接汇总红绿 Diff（红删绿增），「技术对照」看工具次数与耗时。</li>' +
           '<li><b>搜索框</b>过滤对话、命令、输出；分类小标签可按 对话 / 思考 / 命令 / 文件 / 工具 / 图片 / 出错 过滤。</li>' +
-          '<li><b>右上缩略图</b>点开是大图预览：滚轮缩放、拖拽、保存 PNG；记录里的图片也支持同样预览。</li>' +
+          '<li><b>右上缩略图</b>是彩色时间带：蓝=你的提问、紫=思考、橙=命令、绿=改文件、靛=答复、红=出错；点开看大图、缩放、保存 PNG。</li>' +
           '<li>顶栏 <b>A− / A+</b> 可整体放大或缩小文字；<b>说明语言</b>切换中文 / English（只影响界面说明）。展开英文的思考 / 回复 / 输出后，点正文上方的 <b>EN / 中文</b>（旁边写着「思考过程 · 译文」「执行输出 · 译文」）就只翻译这一条，随时点 EN 切回原文。</li>' +
-          '<li><b>发给别人</b>：点「导出网页」会下载一个单独的 HTML 文件，对方双击就能离线看（不含图片）；「复制本页链接」适合同一台电脑。第一次用可以在首页点「看示例」，打开内置的合成示例对话（不含你的真实数据）。</li>' +
+          '<li><b>发给别人</b>：点「导出网页」下载一个 HTML，对方双击离线就能看（不含图片），导出网页 / JSON / Markdown 都会自动打码常见 token 与密码；「复制本页链接」适合同一台电脑。</li>' +
+          '<li><b>看别人的记录</b>：在首页点「导入日志」，或直接把 <code>.jsonl</code> 会话文件拖进窗口（支持 WorkBuddy / WorkBuddy AI），只在本地解析。</li>' +
           '</ul></section>' +
           '<section><h4>快捷键</h4><p><kbd>/</kbd> 聚焦搜索　<kbd>Esc</kbd> 关闭预览 / 弹窗</p></section>' +
-          '<section><h4>数据与隐私</h4><p>只读本机会话文件，只监听 127.0.0.1。默认不发起外部请求；只有你点某一条的「译文」按钮时，才把这一条的文本发给翻译源（默认 Google 翻译，可用 <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> 换成本机 LLM；译文缓存在本机 <code>~/.think-replay/</code>）。「导出 JSON」「导出 Markdown」「原始文件包」始终使用原文。</p></section>'
+          '<section><h4>数据与隐私</h4><p>只监听 127.0.0.1。默认不外发任何文本；只有你点某一条的「中文/EN」时，才把这一条文本发给翻译源：优先用浏览器自带离线翻译（若可用），其次微软 Edge 免密钥接口，失败自动换 Google 兜底，结果缓存在本机 <code>~/.think-replay/</code>。也可设 <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> 用自配 LLM，或设 <code>off</code> 关闭。导出文件默认自动打码疑似密钥，屏幕上的原文不打码；「原始文件包」保留未打码原始日志，请勿外传。</p></section>'
         );
       }
       return (
@@ -2439,12 +3145,12 @@
         '<section><h4>How to read</h4><ul>' +
         '<li><b>Start with the gist</b>: the “30-second read” at the top shows the outcome, the AI’s final reply, changed files and errors. Click “Key moments” to fold hundreds of entries down to a few highlights, and switch back to all at any time.</li>' +
         '<li><b>Click any row</b> to expand / collapse the original text.</li>' +
-        '<li><b>Click the eye</b> to flag an entry; with “Hide flagged” on, flagged entries are hidden (handy before sharing).</li>' +
+        '<li><b>Click the star</b> to bookmark an entry; “Hide flagged” hides bookmarked rows on screen (does not change exports).</li>' +
         '<li><b>Left rail</b> lists your real prompts as turns. Internal loop events (background-task notices, context summaries) are nested under the turn they belong to — labelled “Internal 1 · …” — and are not counted as new turns; click one to view just that phase. The technical view and files live below.</li>' +
         '<li><b>Search</b> filters dialogue, commands and output; chips filter by type.</li>' +
-        '<li><b>The thumbnail</b> opens a zoomable preview (wheel, drag, save PNG); images in the record preview the same way.</li>' +
+        '<li><b>The thumbnail</b> is a color ribbon: blue = prompt, purple = thinking, orange = commands, green = file edits, indigo = reply, red = errors. Click to zoom and save PNG.</li>' +
         '<li><b>A− / A+</b> scale the whole page; <b>UI language</b> switches Chinese / English for interface text only. For Chinese thinking / replies / output, expand an entry and click the <b>中文 / EN</b> toggle (labelled “Thinking · Translation”, “Output · Translation”) — it translates just that entry, and one click switches back to the original.</li>' +
-        '<li><b>Share</b>: click “Share page” to download one HTML file a colleague can open offline (images not embedded); “Copy page link” works on the same machine. First time here? Click “Try demo” on the home page for a built-in synthetic sample (no real data).</li>' +
+        '<li><b>Share</b>: click “Share page” to download one offline HTML (images not embedded); exported HTML / JSON / Markdown auto-redact common tokens and passwords. “Copy page link” works on the same machine.</li>' +
         '</ul></section>' +
         '<section><h4>Shortcuts</h4><p><kbd>/</kbd> focus search　<kbd>Esc</kbd> close preview / dialog</p></section>' +
         '<section><h4>Privacy</h4><p>Reads local session files only and listens on 127.0.0.1 only. No external request is made unless you click the translation toggle on a specific entry: then only that entry’s text is sent to the translator (Google Translate by default; set <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> to use your own local LLM). Translations are cached under <code>~/.think-replay/</code>. Export JSON / Markdown / raw bundle always use the original text.</p></section>'
@@ -2763,6 +3469,25 @@
         openDemo();
         return;
       }
+      if (hit('#btn-import-jsonl')) {
+        const fi = document.getElementById('file-import');
+        if (fi) fi.click();
+        return;
+      }
+      if (hit('#btn-clear-home-filter')) {
+        state.homeFilter = 'all';
+        state.homeQuery = '';
+        const hs = document.getElementById('home-search');
+        if (hs) hs.value = '';
+        renderSessionGrid();
+        return;
+      }
+      const hfc = hit('[data-home-filter]');
+      if (hfc) {
+        state.homeFilter = hfc.dataset.homeFilter || 'all';
+        renderSessionGrid();
+        return;
+      }
       const ag = hit('[data-agent]');
       if (ag) {
         state.agentFilter = ag.dataset.agent;
@@ -2893,6 +3618,13 @@
         state.hideMarked = el.checked;
         state.limit = 400;
         renderListArea();
+      } else if (el.id === 'file-import') {
+        const f = el.files && el.files[0];
+        if (f) importJsonlFile(f);
+        el.value = '';
+      } else if (el.id === 'home-sort') {
+        state.homeSort = el.value || 'recent';
+        renderSessionGrid();
       } else if (el.id === 'scope-select') {
         const v = el.value;
         state.scope = v === 'all' ? 'all' : Number(v);
@@ -3045,6 +3777,7 @@
       return;
     }
 
+    setupDropZone();
     window.addEventListener('hashchange', route);
     state.homeTimer = setInterval(() => {
       if (state.view !== 'home' || document.hidden) return;

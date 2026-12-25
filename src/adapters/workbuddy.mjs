@@ -140,6 +140,8 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
     let failed = 0;
     const changedFiles = new Set();
     let firstQuery = '';
+    let lastReplyRaw = '';
+    let searchBuf = '';
 
     let lines;
     try {
@@ -190,10 +192,14 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
               internal++;
             } else {
               turns++;
-              if (!firstQuery) firstQuery = splitUserText(raw).query;
+              const q = splitUserText(raw).query;
+              if (!firstQuery) firstQuery = q;
+              if (searchBuf.length < 4000) searchBuf += ' ' + q.slice(0, 300);
             }
           } else if (d.role === 'assistant') {
             replies++;
+            const rt = assistantText(d).trim();
+            if (rt && !/^(interrupted by user|user cancelled|canceled)[.!]?$/i.test(rt.trim())) lastReplyRaw = rt;
           }
           break;
         default:
@@ -209,6 +215,9 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
       model,
       cwd: cwd || '',
       file,
+      previewFirst: oneLine(firstQuery || '', 90),
+      previewLast: oneLine(lastReplyRaw.replace(/```[\s\S]*?```/g, ' ').replace(/[#*_`>|\-]+/g, ' '), 110),
+      searchText: (searchBuf + ' ' + String(lastReplyRaw).slice(0, 600)).slice(0, 4600),
       startedAt: startedAt || Number(stat.birthtimeMs) || Number(stat.mtimeMs) || 0,
       updatedAt: endedAt || Number(stat.mtimeMs) || 0,
       counts: {
@@ -273,14 +282,21 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
   }
 
   function readSession(meta) {
-    const events = [];
     let lines;
     try {
       lines = readFileLines(meta.file);
     } catch {
-      return events;
+      return [];
     }
+    return eventsFromLines(lines);
+  }
 
+  function parseText(text) {
+    return eventsFromLines(String(text || '').split(/\r?\n/));
+  }
+
+  function eventsFromLines(lines) {
+    const events = [];
     for (const ln of lines) {
       if (!ln || ln.charCodeAt(0) !== 123) continue;
       let d;
@@ -339,7 +355,7 @@ export function createWorkbuddyAdapter({ id, name, envVar, defaultRoot }) {
     return meta.file;
   }
 
-  return { id, name, rootDir, available, listSessions, readSession, watchKey };
+  return { id, name, rootDir, available, listSessions, readSession, parseText, watchKey };
 }
 
 // —— 两个内置实例 ——

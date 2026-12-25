@@ -215,12 +215,8 @@ function postViaProxy(proxyUrl, targetUrl, body, headers, timeoutMs = 9000) {
 
 let preferredRoute = null; // 记住上次成功的通道：'direct' 或代理 URL
 
-async function postForm(targetUrl, form, headers, timeoutMs = 9000) {
-  const body = new URLSearchParams(form).toString();
-  const baseHeaders = Object.assign(
-    { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-    headers || {}
-  );
+async function postBody(targetUrl, body, headers, timeoutMs = 9000) {
+  const baseHeaders = headers || {};
   const proxyEnv = (process.env.THINK_REPLAY_TRANSLATE_PROXY || '').trim();
   const proxyDisabled = proxyEnv.toLowerCase() === 'off' || proxyEnv === '0';
 
@@ -250,7 +246,7 @@ async function postForm(targetUrl, form, headers, timeoutMs = 9000) {
           method: 'POST',
           headers: baseHeaders,
           body,
-          signal: AbortSignal.timeout(Math.min(timeoutMs, 4500)),
+          signal: AbortSignal.timeout(Math.min(timeoutMs, 6000)),
         });
         text = await r.text();
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -266,6 +262,16 @@ async function postForm(targetUrl, form, headers, timeoutMs = 9000) {
     }
   }
   throw lastErr || new Error('translation network error');
+}
+
+async function postForm(targetUrl, form, headers, timeoutMs = 9000) {
+  const body = new URLSearchParams(form).toString();
+  return postBody(
+    targetUrl,
+    body,
+    Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, headers || {}),
+    timeoutMs
+  );
 }
 
 // ============================================================
@@ -291,33 +297,132 @@ async function googleChunk(text, to) {
   return out;
 }
 
-async function googleTranslate(text, to) {
+// ============================================================
+//  通用正文映射：围栏代码块原样保留；行内代码/URL 占位保护；分块翻译后回填
+//  batchTranslate: (string[], 'zh-CN'|'en') => Promise<string[]>，一次可翻多条
+// ============================================================
+async function translateProseByBatch(text, to, batchTranslate, chunkSize = 3500, batchItems = 20, batchChars = 16000) {
   const parts = splitByFences(text);
-  let out = '';
-  for (const part of parts) {
+  const jobs = []; // 每项 { partIdx, chunkIdx, sep, text }
+  const prose = []; // 每个正文段 { lead, trail, items, chunkCount }
+
+  parts.forEach((part) => {
     if (part.code) {
-      out += part.text;
-      continue;
+      prose.push({ codeText: part.text });
+      return;
     }
-    // 保留首尾空白/换行，避免代码块与正文粘在一起
     const mm = /^(\s*)([\s\S]*?)(\s*)$/.exec(part.text);
     const lead = mm ? mm[1] : '';
     const core = mm ? mm[2] : part.text;
     const trail = mm ? mm[3] : '';
     if (!core) {
-      out += part.text;
-      continue;
+      prose.push({ codeText: part.text });
+      return;
     }
     const { text: protectedText, items } = protectInline(core);
-    const chunks = chunkText(protectedText, 3500);
-    let translated = '';
-    for (const c of chunks) {
-      const r = await googleChunk(c.text, to);
-      translated += r + c.sep;
+    const chunks = chunkText(protectedText, chunkSize);
+    const entry = { lead, trail, items, chunkCount: chunks.length };
+    const partIdx = prose.length;
+    prose.push(entry);
+    chunks.forEach((c, chunkIdx) => {
+      jobs.push({ partIdx, chunkIdx, sep: c.sep, text: c.text });
+    });
+  });
+
+  // 按批打包（控制单批条数与总字符数）
+  const batches = [];
+  let cur = [];
+  let curChars = 0;
+  for (const j of jobs) {
+    if (cur.length && (cur.length >= batchItems || curChars + j.text.length > batchChars)) {
+      batches.push(cur);
+      cur = [];
+      curChars = 0;
     }
-    out += lead + restoreInline(translated, items) + trail;
+    cur.push(j);
+    curChars += j.text.length;
   }
-  return out;
+  if (cur.length) batches.push(cur);
+
+  const results = new Map(); // job -> translated string
+  // 批之间并发限制为 2，避免突发打爆免费端点
+  let cursor = 0;
+  async function worker() {
+    while (cursor < batches.length) {
+      const b = batches[cursor++];
+      const out = await batchTranslate(b.map((j) => j.text), to);
+      if (!Array.isArray(out) || out.length !== b.length) {
+        throw new Error('batch size mismatch');
+      }
+      for (let i = 0; i < b.length; i++) results.set(b[i], String(out[i] || ''));
+    }
+  }
+  await Promise.all([worker(), worker()]);
+
+  // 组装回每个正文段
+  const partJoined = new Array(prose.length).fill('');
+  const partDone = new Array(prose.length).fill(0);
+  for (const j of jobs) {
+    partJoined[j.partIdx] += (results.get(j) || '') + j.sep;
+    partDone[j.partIdx]++;
+  }
+  return prose
+    .map((p, idx) => {
+      if (p.codeText != null) return p.codeText;
+      if (partDone[idx] !== p.chunkCount) throw new Error('missing translated chunk');
+      return p.lead + restoreInline(partJoined[idx], p.items) + p.trail;
+    })
+    .join('');
+}
+
+// ============================================================
+//  微软 Edge 免密钥端点（edge.microsoft.com/translate/translatetext）
+//  优点：不需要 token / cookie / API Key，国内可直连，支持数组批量，质量为微软神经网络翻译
+// ============================================================
+const EDGE_TR_URL = 'https://edge.microsoft.com/translate/translatetext?from=&to=';
+const EDGE_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0';
+
+async function edgeBatch(texts, to) {
+  if (!texts.length) return [];
+  const target = to === 'en' ? 'en' : 'zh-Hans';
+  const url = EDGE_TR_URL + encodeURIComponent(target) + '&isEnterpriseClient=false';
+  const raw = await postBody(
+    url,
+    JSON.stringify(texts),
+    { 'Content-Type': 'application/json;charset=UTF-8', 'User-Agent': EDGE_UA },
+    9000
+  );
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error('edge: bad response');
+  }
+  if (!Array.isArray(data) || data.length !== texts.length) throw new Error('edge: unexpected batch shape');
+  return data.map((d) => {
+    const t = d && Array.isArray(d.translations) && d.translations[0] && d.translations[0].text;
+    if (typeof t !== 'string' || !t) throw new Error('edge: empty translation item');
+    return t;
+  });
+}
+
+async function edgeTranslate(text, to) {
+  return translateProseByBatch(text, to, edgeBatch);
+}
+
+async function googleTranslate(text, to) {
+  return translateProseByBatch(
+    text,
+    to,
+    async (chunks) => {
+      const out = [];
+      for (const c of chunks) out.push(await googleChunk(c, to));
+      return out;
+    },
+    3500,
+    4,
+    8000
+  );
 }
 
 // ============================================================
@@ -423,10 +528,6 @@ function scheduleSave() {
   if (saveTimer.unref) saveTimer.unref();
 }
 
-export function clearMemoryCache() {
-  mem.clear();
-  loaded = false;
-}
 
 // ============================================================
 //  对外入口
@@ -435,14 +536,50 @@ export function acknowledgeCache() {
   loadCache();
 }
 
-export function translatorInfo() {
+export function providerPlan() {
   const want = (process.env.THINK_REPLAY_TRANSLATE_PROVIDER || '').trim().toLowerCase();
-  if (want === 'off') return { provider: 'off', available: false };
-  let provider = want;
-  if (!provider) provider = process.env.THINK_REPLAY_LLM_BASE_URL ? 'llm' : 'google';
-  if (provider === 'auto') provider = process.env.THINK_REPLAY_LLM_BASE_URL ? 'llm' : 'google';
-  if (provider !== 'google' && provider !== 'llm') return { provider, available: false };
-  return { provider, available: true };
+  if (want === 'off') return [];
+  const hasLlm = !!(process.env.THINK_REPLAY_LLM_BASE_URL || '').trim();
+  if (!want || want === 'auto') return ['edge', 'google', ...(hasLlm ? ['llm'] : [])];
+  if (want === 'microsoft') return ['edge', 'google', ...(hasLlm ? ['llm'] : [])];
+  if (want === 'edge' || want === 'google' || want === 'llm') {
+    // 显式指定单一源时不偷偷外发给别家（尊重隐私/用途选择）
+    if (want === 'llm' && !hasLlm) return [];
+    return [want];
+  }
+  return ['edge', 'google', ...(hasLlm ? ['llm'] : [])];
+}
+
+export function translatorInfo() {
+  const plan = providerPlan();
+  return { provider: plan.length ? (plan.length > 1 ? 'auto' : plan[0]) : 'off', chain: plan, available: plan.length > 0 };
+}
+
+const inflight = new Map(); // key -> Promise
+
+export function clearMemoryCache() {
+  mem.clear();
+  inflight.clear();
+  loaded = false;
+}
+
+export function _shortErrReason(e) {
+  const msg = String((e && e.message) || e || '');
+  if (/timeout|abort/i.test(msg)) return '连接超时';
+  if (/HTTP 429|proxy HTTP 429/.test(msg)) return '被限流 (429)';
+  const hm = /HTTP (\d+)/.exec(msg);
+  if (hm && Number(hm[1]) >= 500) return '服务端错误 (' + hm[1] + ')';
+  if (hm && Number(hm[1]) >= 400) return '接口拒绝 (' + hm[1] + ')';
+  if (/placeholder_lost|protected span/.test(msg)) return '译文占位符丢失';
+  if (/fetch failed|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|network|socket|connect/i.test(msg)) return '网络连不上';
+  return msg.slice(0, 80) || '未知错误';
+}
+
+async function runProvider(provider, text, to) {
+  if (provider === 'edge') return edgeTranslate(text, to);
+  if (provider === 'google') return googleTranslate(text, to);
+  if (provider === 'llm') return llmTranslate(text, to);
+  throw new Error('unknown provider: ' + provider);
 }
 
 export async function translateText({ text, to }) {
@@ -468,28 +605,42 @@ export async function translateText({ text, to }) {
   const key = crypto.createHash('sha256').update(to + '\n' + text).digest('hex');
   const hit = mem.get(key);
   if (hit) return { text: hit.text, provider: hit.provider, cached: true, same: false };
+  if (inflight.has(key)) return inflight.get(key);
 
-  const info = translatorInfo();
-  if (!info.available) {
-    const e = new Error(info.provider === 'off' ? 'translation disabled' : 'unknown translator: ' + info.provider);
-    e.status = 503;
+  const p = (async () => {
+    const plan = providerPlan();
+    if (!plan.length) {
+      const e = new Error('translation disabled or not configured');
+      e.status = 503;
+      throw e;
+    }
+    const attempts = [];
+    for (const provider of plan) {
+      try {
+        const result = await runProvider(provider, text, to);
+        mem.set(key, { text: result, provider, at: Date.now() });
+        if (mem.size > MAX_CACHE_ENTRIES * 1.2) {
+          const oldest = Array.from(mem.entries()).sort((a, b) => a[1].at - b[1].at)[0];
+          if (oldest) mem.delete(oldest[0]);
+        }
+        scheduleSave();
+        return { text: result, provider, cached: false, same: false, attempts, fallbacks: attempts.length };
+      } catch (err) {
+        attempts.push({ provider, reason: _shortErrReason(err) });
+      }
+    }
+    const e = new Error(attempts.map((a) => a.provider + ' ' + a.reason).join('；') || 'all translators failed');
+    e.status = 502;
+    e.attempts = attempts;
     throw e;
+  })();
+
+  inflight.set(key, p);
+  try {
+    return await p;
+  } finally {
+    inflight.delete(key);
   }
-  let result;
-  const started = Date.now();
-  if (info.provider === 'llm') {
-    result = await llmTranslate(text, to);
-  } else {
-    result = await googleTranslate(text, to);
-  }
-  const provider = info.provider;
-  mem.set(key, { text: result, provider, at: Date.now() });
-  if (mem.size > MAX_CACHE_ENTRIES * 1.2) {
-    const oldest = Array.from(mem.entries()).sort((a, b) => a[1].at - b[1].at)[0];
-    if (oldest) mem.delete(oldest[0]);
-  }
-  scheduleSave();
-  return { text: result, provider, cached: false, same: false, ms: Date.now() - started };
 }
 
-export const _internals = { protectInline, restoreInline, chunkText, postForm, postViaProxy };
+export const _internals = { protectInline, restoreInline, chunkText, postForm, postBody, postViaProxy, edgeBatch, edgeTranslate, googleTranslate, translateProseByBatch, runProvider };
