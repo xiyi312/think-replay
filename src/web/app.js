@@ -308,7 +308,7 @@
       lang: 'UI language',
       preTrLabel: 'Pre-translate',
       preTrTitle: 'Translate thinking, replies and prompts in the background into permanent local cache (Microsoft Edge first, Google fallback, batched). Pre-translated text is cached silently — your screen does not change until you click the translation button. Text is sent to the translator ahead of time while this is on.',
-      preTrReadyShort: 'Translations ready',
+      preTrReadyShort: 'All ready',
       preTrProgressShort: '{done}/{total} ready',
       preTrDisabledToast: 'Translator is disabled — background pre-translation stopped',
       trKindThinking: 'Thinking · Translation',
