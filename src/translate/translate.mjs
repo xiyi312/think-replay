@@ -938,6 +938,22 @@ export async function translateBatch({ texts, to }) {
   return { results: out };
 }
 
+// 纯本地查询已缓存译文（绝不发起网络请求），供离线导出 HTML 内嵌使用。
+// 返回形如 { 'zh-CN': { [原文]: { text, provider } }, 'en': { ... } }（只包含命中项）。
+export function lookupCachedTranslations(texts, tos = ['zh-CN', 'en']) {
+  const out = {};
+  const uniq = Array.from(new Set((texts || []).map((x) => String(x || '')).filter(Boolean)));
+  for (const to of tos) {
+    const map = {};
+    for (const t of uniq) {
+      const hit = getCached(hashOf(to, t));
+      if (hit && hit.text) map[t] = { text: hit.text, provider: hit.provider || 'cache' };
+    }
+    if (Object.keys(map).length) out[to] = map;
+  }
+  return out;
+}
+
 export const _internals = {
   protectInline,
   restoreInline,

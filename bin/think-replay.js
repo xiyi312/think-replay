@@ -48,6 +48,52 @@ function pathDirs() {
     .filter(Boolean);
 }
 
+function verCmpDesc(a, b) {
+  var pa = String(a).split(/[.\-_]/);
+  var pb = String(b).split(/[.\-_]/);
+  for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+    var na = parseInt(pa[i], 10) || 0;
+    var nb = parseInt(pb[i], 10) || 0;
+    if (nb !== na) return nb - na;
+  }
+  return 0;
+}
+
+// WorkBuddy / WorkBuddy AI 安装后自带的 Node 运行时（用户没装 Node.js 也能直接用）
+// 布局：<home>/.workbuddy/binaries/node/versions/<版本>/node.exe （Windows）
+//                             <版本>/bin/node 或 <版本>/node （macOS / Linux）
+// 注意：versions 下的 current 是一个文本小文件（内容是版本号），不是目录，这里只收真实子目录。
+function workbuddyNodeCandidates() {
+  var home = process.env.USERPROFILE || process.env.HOME || '';
+  if (!home) {
+    try { home = require('os').homedir(); } catch (e) { home = ''; }
+  }
+  if (!home) return [];
+  var out = [];
+  ['.workbuddy', '.workbuddy-ai'].forEach(function (appDir) {
+    var versionsDir = path.join(home, appDir, 'binaries', 'node', 'versions');
+    var subs = [];
+    try {
+      subs = fs.readdirSync(versionsDir).filter(function (name) {
+        try { return fs.statSync(path.join(versionsDir, name)).isDirectory(); } catch (e) { return false; }
+      });
+    } catch (e) {
+      subs = [];
+    }
+    subs.sort(verCmpDesc);
+    subs.forEach(function (name) {
+      var dir = path.join(versionsDir, name);
+      if (IS_WIN) {
+        out.push(path.join(dir, 'node.exe'));
+      } else {
+        out.push(path.join(dir, 'bin', 'node'));
+        out.push(path.join(dir, 'node'));
+      }
+    });
+  });
+  return out;
+}
+
 function candList() {
   var list = [];
   function add(p) {
@@ -63,6 +109,9 @@ function candList() {
       add(path.join(d, n));
     });
   });
+
+  // WorkBuddy / WorkBuddy AI 自带的 Node 运行时（面向没装开发环境的普通用户）
+  workbuddyNodeCandidates().forEach(add);
 
   if (IS_WIN) {
     if (process.env.NVM_SYMLINK) add(path.join(process.env.NVM_SYMLINK, 'node.exe'));
@@ -114,13 +163,13 @@ function findModernNode() {
 
 function fail() {
   process.stderr.write(
-    '\nthink-replay 需要 Node.js ' + MIN_MAJOR + ' 或更高版本\n' +
-      '  当前 node：' + process.version + '    ' + process.execPath + '\n' +
-      '  已在本机查找其它 node，没有找到满足要求的版本。\n\n' +
-      '可以这样解决：\n' +
-      '  1) 安装 Node.js 20 / 22：https://nodejs.org/\n' +
-      '  2) 或设置环境变量 THINK_REPLAY_NODE 指向已有的新版 node 可执行文件\n' +
-      '  3) 若本机已经装过新版，把它的目录放到 PATH 更靠前的位置即可被自动发现\n\n'
+    '\n没有找到可用的 Node.js ' + MIN_MAJOR + '+ 运行环境。\n' +
+      '  当前命令行里的 node 是：' + process.version + '（' + process.execPath + '）\n' +
+      '  已搜索 PATH、常见安装目录以及 WorkBuddy / WorkBuddy AI 自带的运行环境，均未找到 Node.js ' + MIN_MAJOR + '+。\n\n' +
+      '按下面任一种方式处理后再启动即可：\n' +
+      '  1) 如果你装了 WorkBuddy：先正常打开一次 WorkBuddy（让它把内置运行环境准备完整），再双击启动脚本\n' +
+      '  2) 去 https://nodejs.org/ 下载 LTS 版（20 或 22，一路「下一步」默认安装即可），装完重新双击启动脚本\n' +
+      '  3) 若新版 node 装在特殊位置，可设置环境变量 THINK_REPLAY_NODE 指向它的完整路径\n\n'
   );
   process.exit(1);
 }

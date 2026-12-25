@@ -59,7 +59,7 @@
       dgBarRunning: 'AI 正在处理中',
       dgBarNoReply: '尚无最终答复',
       exportHtml: '导出网页',
-      exportHtmlTitle: '导出单个 HTML 文件：发给同事，对方双击就能看（不含图片，离线可看）',
+      exportHtmlTitle: '导出单个 HTML 文件：发给同事，双击离线就能看（自动打码密钥、内嵌已缓存译文，不含图片）',
       rawFile: '原始文件包',
       rawFileTitle: '下载原始记录包（zip：原始日志 + 相关图片）',
       help: '使用说明',
@@ -136,7 +136,7 @@
       dgKeyOn: '正在只看重点 · 点此看全部',
       dgCopyLink: '复制本页链接',
       dgExport: '导出网页发给同事',
-      dgExportSub: '单个 HTML 文件，离线可看，不含图片，自动打码常见密钥',
+      dgExportSub: '离线单文件，自动打码常见密钥，内嵌已缓存译文（不含图片）',
       exportRedactedToast: '已导出，并自动打码 {n} 处疑似密钥',
       exportDoneToast: '已导出（未发现需打码的密钥）',
       diffTitle: '改了什么（红删绿增）',
@@ -424,7 +424,7 @@
       dgKeyOn: 'Key moments only · click to show all',
       dgCopyLink: 'Copy page link',
       dgExport: 'Export page to share',
-      dgExportSub: 'One offline HTML file, no images embedded, common secrets auto-redacted',
+      dgExportSub: 'One offline HTML file, common secrets redacted, cached translations embedded (no images)',
       exportRedactedToast: 'Exported · {n} possible secret(s) redacted',
       exportDoneToast: 'Exported (no obvious secrets found)',
       diffTitle: 'What changed (red removed, green added)',
@@ -1789,10 +1789,16 @@
     return '';
   }
   function trEligible(e) {
-    if (OFFLINE || !e) return false;
-    if (e.kind === 'file') return false; // 文件内容与代码保持原样，不机翻
+    if (!e || e.kind === 'file') return false; // 文件内容与代码保持原样，不机翻
     const src = trSourceOf(e);
-    return !!src && needsTrClient(src, trTarget());
+    if (!src) return false;
+    if (OFFLINE) {
+      // 离线导出网页：只有导出时已内嵌译文的条目才显示切换按钮（点击不发任何网络请求）
+      const pack = (typeof window !== 'undefined' && window.__TR_OFFLINE__ && window.__TR_OFFLINE__[trTarget()]) || null;
+      const hit = pack && pack[src];
+      return !!(hit && hit.text && needsTrClient(src, trTarget()));
+    }
+    return needsTrClient(src, trTarget());
   }
   function trKeyOf(e) {
     return trTarget() + '::' + trSourceOf(e);
@@ -1990,6 +1996,16 @@
     const key = trKeyOf(e);
     const hit = state.trCache.get(key);
     if (hit) return hit; // 已在后台缓存（done）或正在翻译（loading）→ 直接复用，绝不重发
+    if (OFFLINE) {
+      // 离线文件：直接读导出时内嵌进来的已缓存译文
+      const pack = (window.__TR_OFFLINE__ && window.__TR_OFFLINE__[to]) || null;
+      const offHit = pack && pack[trSourceOf(e)];
+      const offItem = offHit
+        ? { status: 'done', text: offHit.text, provider: offHit.provider || 'cache', error: '', same: false, attempts: [], note: '' }
+        : { status: 'error', text: '', provider: '', error: 'offline_not_cached', same: false, attempts: [], note: '' };
+      state.trCache.set(key, offItem);
+      return offItem;
+    }
     const item = { status: 'loading', text: '', provider: '', error: '', same: false, attempts: [], note: '' };
     state.trCache.set(key, item);
     foregroundTrActive++;
@@ -3403,11 +3419,11 @@
           '<li><b>搜索框</b>过滤对话、命令、输出；分类小标签可按 对话 / 思考 / 命令 / 文件 / 工具 / 图片 / 出错 过滤。</li>' +
           '<li><b>右上缩略图</b>是彩色时间带：蓝=你的提问、紫=思考、橙=命令、绿=改文件、靛=答复、红=出错；点开看大图、缩放、保存 PNG。</li>' +
           '<li>顶栏 <b>A− / A+</b> 可整体放大或缩小文字；<b>说明语言</b>切换中文 / English（只影响界面说明）。展开英文的思考 / 回复 / 输出后，点正文上方的 <b>EN / 中文</b>（旁边写着「思考过程 · 译文」「执行输出 · 译文」）就只翻译这一条，随时点 EN 切回原文。</li>' +
-          '<li><b>发给别人</b>：点「导出网页」下载一个 HTML，对方双击离线就能看（不含图片），导出网页 / JSON / Markdown 都会自动打码常见 token 与密码；「复制本页链接」适合同一台电脑。</li>' +
+          '<li><b>发给别人</b>：点「导出网页」下载一个 HTML，对方双击离线就能看（不含图片；已缓存好的译文会一并内嵌，对方断网也能切译文），导出网页 / JSON / Markdown 都会自动打码常见 token 与密码；「复制本页链接」适合同一台电脑。</li>' +
           '<li><b>看别人的记录</b>：在首页点「导入日志」，或直接把 <code>.jsonl</code> 会话文件拖进窗口（支持 WorkBuddy / WorkBuddy AI），只在本地解析。</li>' +
           '</ul></section>' +
           '<section><h4>快捷键</h4><p><kbd>/</kbd> 聚焦搜索　<kbd>Esc</kbd> 关闭预览 / 弹窗</p></section>' +
-          '<section><h4>数据与隐私</h4><p>只监听 127.0.0.1。默认不外发任何文本；译文只发给翻译源，记录原文不改写。顶栏「后台预翻译」默认开启：打开会话后会在后台把<strong>思考 / 回复 / 提问</strong>的外文预先译好存到本机（优先微软 Edge 免费接口、失败自动换 Google；若浏览器本地离线模型可用则优先离线），只填缓存不改屏幕原文，你点「中文」时秒切；命令日志不预翻译，手动点时才翻。关掉「后台预翻译」后，只有手动点某条译文时才把该条文本发出去。译文缓存在本机 <code>~/.think-replay/translate-cache/</code>（跨会话、重启不失效）；也可设 <code>THINK_REPLAY_TRANSLATE_PROVIDER=llm</code> 用自配 LLM 或 <code>off</code> 关闭翻译。导出文件默认自动打码疑似密钥，屏幕上的原文不打码；「原始文件包」保留未打码原始日志，请勿外传。</p></section>'
+          '<section><h4>数据与隐私</h4><p>只监听 127.0.0.1，会话文件只在本机读取。顶栏「预翻译」默认开启：打开会话后会把<strong>思考 / 回复 / 提问</strong>的外文提前发给免费翻译接口（优先微软 Edge、失败换 Google）存到本机缓存，只填缓存不改屏幕原文，你点「中文」时秒切；命令日志与文件内容不预翻译。关掉「预翻译」开关后，只有你手动点某条译文时才发那条文本。译文缓存在本机 <code>~/.think-replay/translate-cache/</code>（跨会话、重启不失效）；也可设 <code>THINK_REPLAY_TRANSLATE_PROVIDER=off</code> 关闭未缓存文本外发（已缓存仍可用），或设 <code>llm</code> 配本机模型离线翻译。导出网页 / JSON / Markdown 默认打码疑似密钥，屏幕原文不打码；「原始文件包」与命令行 export 保留未打码原文，请勿直接外传。</p></section>'
         );
       }
       return (

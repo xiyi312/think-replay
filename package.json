@@ -24,6 +24,8 @@
   "files": [
     "bin",
     "src",
+    "start-think-replay.bat",
+    "start-think-replay.command",
     "README.md",
     "LICENSE",
     "docs",

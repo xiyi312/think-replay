@@ -120,11 +120,16 @@ async function cmdServe(flags) {
 
   console.log('');
   console.log(`  思考回放 · think-replay v${VERSION}`);
-  console.log(`  ─────────────────────────────────────────────`);
-  console.log(`  本地地址   ${url}`);
-  console.log(`  数据源     ${sources || '未发现可用的 Agent 数据（先跑一个会话再来）'}`);
+  console.log(`  ──────────────────────────────────────────────────────`);
+  console.log(`  本地地址   ${url}${actual !== port ? `（默认端口 ${port} 被占用，已自动顺延）` : ''}`);
+  console.log(`  数据源     ${sources || '未发现本机会话（打开网页点「看示例」可先体验）'}`);
   console.log(`  会话总数   ${total}`);
-  console.log(`  仅监听本机，数据不出本机。Ctrl+C 停止`);
+  console.log('');
+  console.log('  怎么用     浏览器会自动打开上面的网址（没弹出来就手动复制到浏览器）');
+  console.log('             这个窗口在用的时候要留着别关；按 Ctrl+C 或直接关窗口即停止');
+  console.log('  隐私说明   会话文件只在本机读取，不往别处传；但顶栏「预翻译」默认开启，');
+  console.log('             会把外文思考/回复/提问发给免费翻译接口。介意可在网页顶栏关掉，');
+  console.log('             或用 THINK_REPLAY_TRANSLATE_PROVIDER=off 启动（已缓存译文不受影响）');
   console.log('');
 
   if (!flags['no-open']) openBrowser(url);

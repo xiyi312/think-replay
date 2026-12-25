@@ -517,3 +517,100 @@ test('translateBatch: 多条思考合并成一次 Edge 批量请求；Edge 失�
     tr.clearMemoryCache();
   }
 });
+
+test('离线导出 HTML：内嵌已缓存译文（纯本地查表零网络，含中英文两个方向）', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const tr = await import('../src/translate/translate.mjs');
+  const { renderOfflineHtml } = await import('../src/server/export.mjs');
+  const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), 'tr-offline-test-'));
+  const savedDir = process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR;
+  const savedFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  try {
+    process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR = tmpCache;
+    tr.clearMemoryCache();
+    globalThis.fetch = async (url, init) => {
+      fetchCalls++;
+      const u = String(url);
+      if (u.includes('edge.microsoft.com')) {
+        const arr = JSON.parse(init.body);
+        return { ok: true, status: 200, text: async () => JSON.stringify(arr.map((s) => ({ translations: [{ text: '【中】' + s }] }))) };
+      }
+      throw new Error('unexpected ' + u);
+    };
+    const srcText = 'Offline export cached translation sentence for non programmer sharing test number one.';
+    await tr.translateText({ text: srcText, to: 'zh-CN' });
+    fetchCalls = 0;
+
+    // 手动塞一条 en 方向缓存（直接写磁盘格式，验证分文件持久缓存读取）
+    const crypto = await import('node:crypto');
+    const enSrc = '中文思考：这条在英文界面下可切英文译文';
+    const hashEn = crypto.createHash('sha256').update('en\n' + enSrc).digest('hex');
+    const sub = path.join(tmpCache, hashEn.slice(0, 2));
+    fs.mkdirSync(sub, { recursive: true });
+    fs.writeFileSync(path.join(sub, hashEn + '.json'), JSON.stringify({ t: 'EN cached translation offline hit.', p: 'edge', a: Date.now() }));
+    tr.clearMemoryCache();
+
+    globalThis.fetch = async () => { fetchCalls++; throw new Error('离线查表绝不应该联网'); };
+    const hits = tr.lookupCachedTranslations([srcText, enSrc, 'not cached text'], ['zh-CN', 'en']);
+    assert.equal(hits['zh-CN'][srcText].text, '【中】' + srcText);
+    assert.equal(hits['en'][enSrc].text, 'EN cached translation offline hit.');
+    assert.ok(!hits['zh-CN']['not cached text']);
+    assert.equal(fetchCalls, 0, 'lookupCachedTranslations 绝不联网');
+
+    const events = [
+      { at: 1000, kind: 'thinking', text: srcText },
+      { at: 2000, kind: 'assistant_text', text: '回复完成' },
+    ];
+    const trace = buildTrace({ session: { id: 't-off', title: '离线译文测试', source: 'workbuddy' }, events });
+    const html = renderOfflineHtml(trace);
+    assert.ok(html.includes('window.__TR_OFFLINE__'), '内嵌译文表已写入 HTML');
+    // 用 vm 真正执行第一个 <script> 块，验证它是合法可执行的脚本（而非标签外普通文本）
+    const vm = await import('node:vm');
+    const firstScript = (/<script>([\s\S]*?)<\/script>/.exec(html) || [])[1] || '';
+    const win = {};
+    vm.runInNewContext(firstScript, { window: win });
+    assert.equal(win.__OFFLINE__, true);
+    assert.ok(win.__TR_OFFLINE__ && win.__TR_OFFLINE__['zh-CN'], '内嵌译文表在浏览器脚本环境里真实存在');
+    assert.equal(win.__TR_OFFLINE__['zh-CN'][srcText].text, '【中】' + srcText);
+    assert.ok(html.includes('【中】') && html.includes(srcText.slice(0, 30)), '已缓存译文原文与译文都在 HTML 中');
+    assert.ok(!html.includes('EN cached translation offline hit.'), '不属于本 trace 的译文不内嵌');
+    assert.equal(fetchCalls, 0, 'renderOfflineHtml 全程零网络');
+  } finally {
+    globalThis.fetch = savedFetch;
+    if (savedDir === undefined) delete process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR; else process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR = savedDir;
+    tr.clearMemoryCache();
+    fs.rmSync(tmpCache, { recursive: true, force: true });
+  }
+});
+
+test('离线导出内嵌译文安全：打码后的文本不会误命中打码前的译文缓存（防原文密钥泄漏）', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const tr = await import('../src/translate/translate.mjs');
+  const { renderOfflineHtml } = await import('../src/server/export.mjs');
+  const { redactTrace } = await import('../src/core/redact.mjs');
+  const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), 'tr-redact-test-'));
+  const savedDir = process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR;
+  try {
+    process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR = tmpCache;
+    tr.clearMemoryCache();
+    const fakeToken = 'ghp_1234567890abcdefghijklmnop';
+    const origText = 'Check credential ' + fakeToken + ' in deployment script before running release pipeline.';
+    // 直接写入原文缓存（不联网）
+    const crypto = await import('node:crypto');
+    const h = crypto.createHash('sha256').update('zh-CN\n' + origText).digest('hex');
+    fs.mkdirSync(path.join(tmpCache, h.slice(0, 2)), { recursive: true });
+    fs.writeFileSync(path.join(tmpCache, h.slice(0, 2), h + '.json'), JSON.stringify({ t: '译文里包含敏感值 ' + fakeToken, p: 'edge', a: Date.now() }));
+
+    const trace = buildTrace({ session: { id: 't-red', title: 'redact test', source: 'workbuddy' }, events: [{ at: 1000, kind: 'thinking', text: origText }] });
+    const { trace: safeTrace } = redactTrace(trace);
+    const html = renderOfflineHtml(safeTrace);
+    assert.ok(!html.includes(fakeToken), '离线导出里不出现未打码 token（含内嵌译文）');
+  } finally {
+    if (savedDir === undefined) delete process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR; else process.env.THINK_REPLAY_TRANSLATE_CACHE_DIR = savedDir;
+    tr.clearMemoryCache();
+    fs.rmSync(tmpCache, { recursive: true, force: true });
+  }
+});
